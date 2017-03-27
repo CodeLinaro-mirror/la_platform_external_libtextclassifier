@@ -22,6 +22,13 @@ import "external/libtextclassifier/smartselect/tokenizer.proto";
 
 package libtextclassifier;
 
+// Generic options of a model, non-specific to selection or sharing.
+message ModelOptions {
+  // If true, will use embeddings from a different model. This is mainly useful
+  // for the Sharing model using the embeddings from the Selection model.
+  optional bool use_shared_embeddings = 1;
+}
+
 message SelectionModelOptions {
   // A list of Unicode codepoints to strip from predicted selections.
   repeated int32 punctuation_to_strip = 1;
@@ -98,9 +105,26 @@ message FeatureProcessorOptions {
   // Codepoint ranges that determine how different codepoints are tokenized.
   // The ranges must not overlap.
   repeated TokenizationCodepointRange tokenization_codepoint_config = 15;
+
+  // Method for selecting the center token.
+  enum CenterTokenSelectionMethod {
+    DEFAULT_CENTER_TOKEN_METHOD = 0;  // Invalid option.
+
+    // Use click indices to determine the center token.
+    CENTER_TOKEN_FROM_CLICK = 1;
+
+    // Use selection indices to get a token range, and select the middle of it
+    // as the center token.
+    CENTER_TOKEN_MIDDLE_OF_SELECTION = 2;
+  }
+  optional CenterTokenSelectionMethod center_token_selection_method = 16;
+
+  // If true, during training will click random token in the example selection.
+  optional bool click_random_token_in_selection = 17 [default = true];
 };
 
 extend nlp_core.EmbeddingNetworkProto {
+  optional ModelOptions model_options_in_embedding_network_proto = 150063045;
   optional FeatureProcessorOptions
       feature_processor_options_in_embedding_network_proto = 146230910;
   optional SelectionModelOptions

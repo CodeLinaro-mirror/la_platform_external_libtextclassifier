@@ -12,14 +12,34 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+# Useful environment variables that can be set on the mmma command line, as
+# <key>=<value> pairs:
+#
+# LIBTEXTCLASSIFIER_STRIP_OPTS: (optional) value for LOCAL_STRIP_MODULE (for all
+#   modules we build).  NOT for prod builds.  Can be set to keep_symbols for
+#   debug / treemap purposes.
+
+
+LOCAL_PATH := $(call my-dir)
+
+# Custom C/C++ compilation flags:
+MY_LIBTEXTCLASSIFIER_CFLAGS := \
+    -Wno-unused-parameter \
+    -Wno-sign-compare \
+    -Wno-missing-field-initializers \
+    -Wno-ignored-qualifiers \
+    -Wno-undefined-var-template \
+    -fvisibility=hidden
+
 # ------------------------
 # libtextclassifier_protos
 # ------------------------
 
-LOCAL_PATH := $(call my-dir)
 include $(CLEAR_VARS)
 
 LOCAL_MODULE := libtextclassifier_protos
+
+LOCAL_STRIP_MODULE := $(LIBTEXTCLASSIFIER_STRIP_OPTS)
 
 LOCAL_SRC_FILES := $(call all-proto-files-under, .)
 LOCAL_SHARED_LIBRARIES := libprotobuf-cpp-lite
@@ -30,27 +50,23 @@ include $(BUILD_STATIC_LIBRARY)
 # libtextclassifier
 # -----------------
 
-libtextclassifier_cflags := -Wno-unused-parameter \
-    -Wno-sign-compare \
-    -Wno-missing-field-initializers \
-    -Wno-ignored-qualifiers \
-    -Wno-undefined-var-template
-
 include $(CLEAR_VARS)
 LOCAL_MODULE := libtextclassifier
 
 proto_sources_dir := $(generated_sources_dir)
 
 LOCAL_CPP_EXTENSION := .cc
-LOCAL_CFLAGS += $(libtextclassifier_cflags)
+LOCAL_CFLAGS += $(MY_LIBTEXTCLASSIFIER_CFLAGS)
+LOCAL_STRIP_MODULE := $(LIBTEXTCLASSIFIER_STRIP_OPTS)
 
 LOCAL_SRC_FILES := $(patsubst ./%,%, $(shell cd $(LOCAL_PATH); \
     find . -name "*.cc" -and -not -name ".*" -and -not -path "./tests/*"))
 LOCAL_C_INCLUDES += .
 LOCAL_C_INCLUDES += $(proto_sources_dir)/proto/external/libtextclassifier
 
-LOCAL_SHARED_LIBRARIES := libprotobuf-cpp-lite
-LOCAL_STATIC_LIBRARIES := libtextclassifier_protos
+LOCAL_STATIC_LIBRARIES += libtextclassifier_protos
+LOCAL_SHARED_LIBRARIES += libprotobuf-cpp-lite
+LOCAL_SHARED_LIBRARIES += liblog
 LOCAL_REQUIRED_MODULES := textclassifier.langid.model
 LOCAL_REQUIRED_MODULES += textclassifier.smartselection.en.model
 
@@ -66,17 +82,22 @@ LOCAL_MODULE := libtextclassifier_tests
 LOCAL_MODULE_TAGS := tests
 
 LOCAL_CPP_EXTENSION := .cc
-LOCAL_CFLAGS += $(libtextclassifier_cflags)
+LOCAL_CFLAGS += $(MY_LIBTEXTCLASSIFIER_CFLAGS)
+LOCAL_STRIP_MODULE := $(LIBTEXTCLASSIFIER_STRIP_OPTS)
 
 LOCAL_TEST_DATA := $(call find-test-data-in-subdirs, $(LOCAL_PATH), *, tests/testdata)
+
+LOCAL_CPPFLAGS_32 += -DTEST_DATA_DIR="\"/data/nativetest/libtextclassifier_tests/tests/testdata/\""
+LOCAL_CPPFLAGS_64 += -DTEST_DATA_DIR="\"/data/nativetest64/libtextclassifier_tests/tests/testdata/\""
 
 LOCAL_SRC_FILES := $(patsubst ./%,%, $(shell cd $(LOCAL_PATH); \
     find . -name "*.cc" -and -not -name ".*"))
 LOCAL_C_INCLUDES += .
 LOCAL_C_INCLUDES += $(proto_sources_dir)/proto/external/libtextclassifier
 
-LOCAL_STATIC_LIBRARIES := libtextclassifier_protos libgmock
-LOCAL_SHARED_LIBRARIES := libprotobuf-cpp-lite
+LOCAL_STATIC_LIBRARIES += libtextclassifier_protos libgmock
+LOCAL_SHARED_LIBRARIES += libprotobuf-cpp-lite
+LOCAL_SHARED_LIBRARIES += liblog
 
 include $(BUILD_NATIVE_TEST)
 
@@ -105,4 +126,3 @@ LOCAL_MODULE_OWNER := google
 LOCAL_SRC_FILES     := ./models/textclassifier.smartselection.en.model
 LOCAL_MODULE_PATH   := $(TARGET_OUT_ETC)/textclassifier
 include $(BUILD_PREBUILT)
-
