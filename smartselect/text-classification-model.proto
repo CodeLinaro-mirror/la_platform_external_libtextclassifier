@@ -44,6 +44,14 @@ message SelectionModelOptions {
   optional int32 symmetry_context_size = 4;
 }
 
+message SharingModelOptions {
+  // If true, will always return "url" when the url hint is passed in.
+  optional bool always_accept_url_hint = 1;
+
+  // If true, will always return "email" when the e-mail hint is passed in.
+  optional bool always_accept_email_hint = 2;
+}
+
 message FeatureProcessorOptions {
   // Number of buckets used for hashing charactergrams.
   optional int32 num_buckets = 1 [default = -1];
@@ -121,6 +129,10 @@ message FeatureProcessorOptions {
 
   // If true, during training will click random token in the example selection.
   optional bool click_random_token_in_selection = 17 [default = true];
+
+  // If true, span boundaries will be snapped to containing tokens and not
+  // required to exactly match token boundaries.
+  optional bool snap_label_span_boundaries_to_containing_tokens = 18;
 };
 
 extend nlp_core.EmbeddingNetworkProto {
@@ -129,4 +141,6 @@ extend nlp_core.EmbeddingNetworkProto {
       feature_processor_options_in_embedding_network_proto = 146230910;
   optional SelectionModelOptions
       selection_model_options_in_embedding_network_proto = 148190899;
+  optional SharingModelOptions
+      sharing_model_options_in_embedding_network_proto = 151445439;
 }

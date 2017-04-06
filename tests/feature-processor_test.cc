@@ -197,6 +197,75 @@ TEST(FeatureProcessorTest, KeepLineWithCrosslineClick) {
                            Token("Thiřd", 23, 28), Token("Lině", 29, 33)}));
 }
 
+class TestingFeatureProcessor : public FeatureProcessor {
+ public:
+  using FeatureProcessor::FeatureProcessor;
+  using FeatureProcessor::SpanToLabel;
+};
+
+TEST(FeatureProcessorTest, SpanToLabel) {
+  FeatureProcessorOptions options;
+  options.set_context_size(1);
+  options.set_max_selection_span(1);
+  options.set_tokenize_on_space(true);
+  options.set_snap_label_span_boundaries_to_containing_tokens(false);
+
+  TokenizationCodepointRange* config =
+      options.add_tokenization_codepoint_config();
+  config->set_start(32);
+  config->set_end(33);
+  config->set_role(TokenizationCodepointRange::WHITESPACE_SEPARATOR);
+
+  TestingFeatureProcessor feature_processor(options);
+  std::vector<Token> tokens = feature_processor.Tokenize("one, two, three");
+  ASSERT_EQ(3, tokens.size());
+  int label;
+  ASSERT_TRUE(feature_processor.SpanToLabel({5, 8}, tokens, &label));
+  EXPECT_EQ(kInvalidLabel, label);
+  ASSERT_TRUE(feature_processor.SpanToLabel({5, 9}, tokens, &label));
+  EXPECT_NE(kInvalidLabel, label);
+  TokenSpan token_span;
+  feature_processor.LabelToTokenSpan(label, &token_span);
+  EXPECT_EQ(0, token_span.first);
+  EXPECT_EQ(0, token_span.second);
+
+  // Reconfigure with snapping enabled.
+  options.set_snap_label_span_boundaries_to_containing_tokens(true);
+  TestingFeatureProcessor feature_processor2(options);
+  int label2;
+  ASSERT_TRUE(feature_processor2.SpanToLabel({5, 8}, tokens, &label2));
+  EXPECT_EQ(label, label2);
+  ASSERT_TRUE(feature_processor2.SpanToLabel({6, 9}, tokens, &label2));
+  EXPECT_EQ(label, label2);
+  ASSERT_TRUE(feature_processor2.SpanToLabel({5, 9}, tokens, &label2));
+  EXPECT_EQ(label, label2);
+
+  // Cross a token boundary.
+  ASSERT_TRUE(feature_processor2.SpanToLabel({4, 9}, tokens, &label2));
+  EXPECT_EQ(kInvalidLabel, label2);
+  ASSERT_TRUE(feature_processor2.SpanToLabel({5, 10}, tokens, &label2));
+  EXPECT_EQ(kInvalidLabel, label2);
+
+  // Multiple tokens.
+  options.set_context_size(2);
+  options.set_max_selection_span(2);
+  TestingFeatureProcessor feature_processor3(options);
+  tokens = feature_processor3.Tokenize("zero, one, two, three, four");
+  ASSERT_TRUE(feature_processor3.SpanToLabel({6, 15}, tokens, &label2));
+  EXPECT_NE(kInvalidLabel, label2);
+  feature_processor3.LabelToTokenSpan(label2, &token_span);
+  EXPECT_EQ(1, token_span.first);
+  EXPECT_EQ(0, token_span.second);
+
+  int label3;
+  ASSERT_TRUE(feature_processor3.SpanToLabel({6, 14}, tokens, &label3));
+  EXPECT_EQ(label2, label3);
+  ASSERT_TRUE(feature_processor3.SpanToLabel({6, 13}, tokens, &label3));
+  EXPECT_EQ(label2, label3);
+  ASSERT_TRUE(feature_processor3.SpanToLabel({7, 13}, tokens, &label3));
+  EXPECT_EQ(label2, label3);
+}
+
 TEST(FeatureProcessorTest, GetFeaturesWithContextDropout) {
   FeatureProcessorOptions options;
   options.set_num_buckets(10);
@@ -270,12 +339,6 @@ TEST(FeatureProcessorTest, GetFeaturesWithLongerContext) {
   EXPECT_EQ(19, features.size());
 }
 
-class TestingFeatureProcessor : public FeatureProcessor {
- public:
-  using FeatureProcessor::FeatureProcessor;
-  using FeatureProcessor::FindTokensInSelection;
-};
-
 TEST(FeatureProcessorTest, FindTokensInSelectionSingleCharacter) {
   FeatureProcessorOptions options;
   options.set_num_buckets(10);
@@ -288,7 +351,7 @@ TEST(FeatureProcessorTest, FindTokensInSelectionSingleCharacter) {
   config->set_start(32);
   config->set_end(33);
   config->set_role(TokenizationCodepointRange::WHITESPACE_SEPARATOR);
-  TestingFeatureProcessor feature_processor(options);
+  FeatureProcessor feature_processor(options);
 
   SelectionWithContext selection_with_context;
   selection_with_context.context = "1 2 3 c o n t e x t X c o n t e x t 1 2 3";
@@ -297,7 +360,7 @@ TEST(FeatureProcessorTest, FindTokensInSelectionSingleCharacter) {
   selection_with_context.selection_start = 20;
   selection_with_context.selection_end = 21;
   // clang-format off
-  EXPECT_THAT(feature_processor.FindTokensInSelection(
+  EXPECT_THAT(internal::FindTokensInSelection(
                   feature_processor.Tokenize(selection_with_context.context),
                   selection_with_context),
               ElementsAreArray({Token("X", 20, 21, false)}));
@@ -316,7 +379,7 @@ TEST(FeatureProcessorTest, FindTokensInSelectionInsideTokenBoundary) {
   config->set_start(32);
   config->set_end(33);
   config->set_role(TokenizationCodepointRange::WHITESPACE_SEPARATOR);
-  TestingFeatureProcessor feature_processor(options);
+  FeatureProcessor feature_processor(options);
 
   SelectionWithContext selection_with_context;
   selection_with_context.context = "I live at 350 Third Street, today.";
@@ -332,7 +395,7 @@ TEST(FeatureProcessorTest, FindTokensInSelectionInsideTokenBoundary) {
   // Selection: I live at {350 Third Str}eet, today.
   selection_with_context.selection_start = 10;
   selection_with_context.selection_end = 23;
-  EXPECT_THAT(feature_processor.FindTokensInSelection(
+  EXPECT_THAT(internal::FindTokensInSelection(
                   feature_processor.Tokenize(selection_with_context.context),
                   selection_with_context),
               ElementsAreArray(expected_selection));
@@ -340,7 +403,7 @@ TEST(FeatureProcessorTest, FindTokensInSelectionInsideTokenBoundary) {
   // Selection: I live at {350 Third Street,} today.
   selection_with_context.selection_start = 10;
   selection_with_context.selection_end = 27;
-  EXPECT_THAT(feature_processor.FindTokensInSelection(
+  EXPECT_THAT(internal::FindTokensInSelection(
                   feature_processor.Tokenize(selection_with_context.context),
                   selection_with_context),
               ElementsAreArray(expected_selection));
@@ -348,7 +411,7 @@ TEST(FeatureProcessorTest, FindTokensInSelectionInsideTokenBoundary) {
   // Selection: I live at {350 Third Street, }today.
   selection_with_context.selection_start = 10;
   selection_with_context.selection_end = 28;
-  EXPECT_THAT(feature_processor.FindTokensInSelection(
+  EXPECT_THAT(internal::FindTokensInSelection(
                   feature_processor.Tokenize(selection_with_context.context),
                   selection_with_context),
               ElementsAreArray(expected_selection));
@@ -356,7 +419,7 @@ TEST(FeatureProcessorTest, FindTokensInSelectionInsideTokenBoundary) {
   // Selection: I live at {350 Third S}treet, today.
   selection_with_context.selection_start = 10;
   selection_with_context.selection_end = 21;
-  EXPECT_THAT(feature_processor.FindTokensInSelection(
+  EXPECT_THAT(internal::FindTokensInSelection(
                   feature_processor.Tokenize(selection_with_context.context),
                   selection_with_context),
               ElementsAreArray(expected_selection));
@@ -366,7 +429,7 @@ TEST(FeatureProcessorTest, FindTokensInSelectionInsideTokenBoundary) {
   // Selection: I live at {350 Third} Street, today.
   selection_with_context.selection_start = 10;
   selection_with_context.selection_end = 19;
-  EXPECT_THAT(feature_processor.FindTokensInSelection(
+  EXPECT_THAT(internal::FindTokensInSelection(
                   feature_processor.Tokenize(selection_with_context.context),
                   selection_with_context),
               ElementsAreArray({
@@ -380,7 +443,7 @@ TEST(FeatureProcessorTest, FindTokensInSelectionInsideTokenBoundary) {
   selection_with_context.selection_start = 10;
   selection_with_context.selection_end = 29;
   EXPECT_THAT(
-      feature_processor.FindTokensInSelection(
+      internal::FindTokensInSelection(
           feature_processor.Tokenize(selection_with_context.context),
           selection_with_context),
       ElementsAreArray({
@@ -453,6 +516,46 @@ TEST(FeatureProcessorTest, CenterTokenFromMiddleOfSelection) {
                  Token("Token3", 14, 20, false), Token("Token4", 21, 27, false),
                  Token("Token5", 28, 34, false)});
   EXPECT_EQ(token_index, 4);
+
+  // Some invalid ones.
+  token_index = internal::CenterTokenFromMiddleOfSelection({7, 27}, {});
+  EXPECT_EQ(token_index, -1);
+}
+
+TEST(FeatureProcessorTest, GetFeaturesForSharing) {
+  FeatureProcessorOptions options;
+  options.set_num_buckets(10);
+  options.set_context_size(9);
+  options.set_max_selection_span(7);
+  options.add_chargram_orders(1);
+  options.set_tokenize_on_space(true);
+  options.set_center_token_selection_method(
+      FeatureProcessorOptions::CENTER_TOKEN_MIDDLE_OF_SELECTION);
+  options.set_only_use_line_with_click(true);
+  options.set_split_tokens_on_selection_boundaries(true);
+  options.set_extract_selection_mask_feature(true);
+  TokenizationCodepointRange* config =
+      options.add_tokenization_codepoint_config();
+  config->set_start(32);
+  config->set_end(33);
+  config->set_role(TokenizationCodepointRange::WHITESPACE_SEPARATOR);
+  config = options.add_tokenization_codepoint_config();
+  config->set_start(10);
+  config->set_end(11);
+  config->set_role(TokenizationCodepointRange::WHITESPACE_SEPARATOR);
+  FeatureProcessor feature_processor(options);
+
+  std::vector<std::vector<std::pair<int, float>>> features;
+  std::vector<float> extra_features;
+  std::vector<CodepointSpan> selection_label_spans;
+  int selection_label;
+  CodepointSpan selection_codepoint_label;
+  int classification_label;
+  EXPECT_TRUE(feature_processor.GetFeaturesAndLabels(
+      "line 1\nline2\nsome entity\n line 4", {13, 24}, {13, 24}, "", &features,
+      &extra_features, &selection_label_spans, &selection_label,
+      &selection_codepoint_label, &classification_label));
+  EXPECT_EQ(19, features.size());
 }
 
 }  // namespace

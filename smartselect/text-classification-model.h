@@ -41,6 +41,9 @@ class TextClassificationModel {
   // file descriptor.
   explicit TextClassificationModel(int fd);
 
+  // Bit flags for the input selection.
+  enum SelectionInputFlags { SELECTION_IS_URL = 0x1, SELECTION_IS_EMAIL = 0x2 };
+
   // Runs inference for given a context and current selection (i.e. index
   // of the first and one past last selected characters (utf8 codepoint
   // offsets)). Returns the indices (utf8 codepoint offsets) of the selection
@@ -61,7 +64,8 @@ class TextClassificationModel {
   // Requires that the model is a smart sharing model.
   // Returns an empty result if an error occurs.
   std::vector<std::pair<std::string, float>> ClassifyText(
-      const std::string& context, CodepointSpan click_indices) const;
+      const std::string& context, CodepointSpan click_indices,
+      int input_flags = 0) const;
 
  protected:
   // Removes punctuation from the beginning and end of the selection and returns
@@ -73,6 +77,15 @@ class TextClassificationModel {
   FeatureProcessor* SelectionFeatureProcessor() const {
     return selection_feature_processor_.get();
   }
+
+  // Collection name when url hint is accepted.
+  const std::string kUrlHintCollection = "url";
+
+  // Collection name when email hint is accepted.
+  const std::string kEmailHintCollection = "email";
+
+  SelectionModelOptions selection_options_;
+  SharingModelOptions sharing_options_;
 
  private:
   bool LoadModels(int fd);
@@ -100,7 +113,6 @@ class TextClassificationModel {
   std::unique_ptr<ModelParams> sharing_params_;
   std::unique_ptr<nlp_core::EmbeddingNetwork> sharing_network_;
 
-  SelectionModelOptions selection_options_;
   std::set<int> punctuation_to_strip_;
 };
 

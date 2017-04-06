@@ -76,6 +76,8 @@ TextClassificationModel::TextClassificationModel(int fd) {
   for (const int codepoint : selection_options_.punctuation_to_strip()) {
     punctuation_to_strip_.insert(codepoint);
   }
+
+  sharing_options_ = selection_params_->GetSharingModelOptions();
 }
 
 bool TextClassificationModel::LoadModels(int fd) {
@@ -293,6 +295,7 @@ CodepointSpan TextClassificationModel::SuggestSelectionSymmetrical(
   return {click_indices.first, click_indices.second};
 }
 
+// TODO(zilka): Move this function to EvalTextClassificationModel.
 CodepointSpan TextClassificationModel::SuggestSelection(
     const SelectionWithContext& selection_with_context) const {
   CodepointSpan click_indices = {selection_with_context.click_start,
@@ -309,10 +312,21 @@ CodepointSpan TextClassificationModel::SuggestSelection(
 
 std::vector<std::pair<std::string, float>>
 TextClassificationModel::ClassifyText(const std::string& context,
-                                      CodepointSpan selection_indices) const {
+                                      CodepointSpan selection_indices,
+                                      int hint_flags) const {
   if (!initialized_) {
     TC_LOG(ERROR) << "Not initialized";
     return {};
+  }
+
+  if (hint_flags & SELECTION_IS_URL &&
+      sharing_options_.always_accept_url_hint()) {
+    return {{kUrlHintCollection, 1.0}};
+  }
+
+  if (hint_flags & SELECTION_IS_EMAIL &&
+      sharing_options_.always_accept_email_hint()) {
+    return {{kEmailHintCollection, 1.0}};
   }
 
   EmbeddingNetwork::Vector scores =
