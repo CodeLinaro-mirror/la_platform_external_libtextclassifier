@@ -38,7 +38,7 @@ class LangIdImpl;
 
 // Class for detecting the language of a document.
 //
-// NOTE: this class is go/thread-unsafe.
+// NOTE: this class is thread-unsafe.
 class LangId {
  public:
   // Constructs a LangId object, loading an EmbeddingNetworkProto model from the
@@ -87,6 +87,9 @@ class LangId {
   // perform predictions.  For more info, see doc for LangId
   // constructor above.
   bool is_valid() const;
+
+  // Returns version number for the model.
+  int version() const;
 
  private:
   // Returns a vector of probabilities of languages of the text.
