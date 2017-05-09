@@ -27,6 +27,7 @@
 #include "common/embedding-network.h"
 #include "common/feature-extractor.h"
 #include "common/memory_image/embedding-network-params-from-image.h"
+#include "common/mmap.h"
 #include "smartselect/feature-processor.h"
 #include "smartselect/model-params.h"
 #include "smartselect/text-classification-model.pb.h"
@@ -79,11 +80,17 @@ class TextClassificationModel {
   // Collection name when email hint is accepted.
   const std::string kEmailHintCollection = "email";
 
+  // Collection name for other.
+  const std::string kOtherCollection = "other";
+
+  // Collection name for phone.
+  const std::string kPhoneCollection = "phone";
+
   SelectionModelOptions selection_options_;
   SharingModelOptions sharing_options_;
 
  private:
-  bool LoadModels(int fd);
+  bool LoadModels(const nlp_core::MmapHandle& mmap_handle);
 
   nlp_core::EmbeddingNetwork::Vector InferInternal(
       const std::string& context, CodepointSpan span,
@@ -102,6 +109,7 @@ class TextClassificationModel {
                                             CodepointSpan click_indices) const;
 
   bool initialized_;
+  nlp_core::ScopedMmap mmap_;
   std::unique_ptr<ModelParams> selection_params_;
   std::unique_ptr<FeatureProcessor> selection_feature_processor_;
   std::unique_ptr<nlp_core::EmbeddingNetwork> selection_network_;
@@ -113,6 +121,10 @@ class TextClassificationModel {
 
   std::set<int> punctuation_to_strip_;
 };
+
+// Parses the merged image given as a file descriptor, and reads
+// the ModelOptions proto from the selection model.
+bool ReadSelectionModelOptions(int fd, ModelOptions* model_options);
 
 }  // namespace libtextclassifier
 

@@ -31,6 +31,17 @@ std::string GetModelPath() {
   return TEST_DATA_DIR "smartselection.model";
 }
 
+TEST(TextClassificationModelTest, ReadModelOptions) {
+  const std::string model_path = GetModelPath();
+  int fd = open(model_path.c_str(), O_RDONLY);
+  ModelOptions model_options;
+  ASSERT_TRUE(ReadSelectionModelOptions(fd, &model_options));
+  close(fd);
+
+  EXPECT_EQ("en", model_options.language());
+  EXPECT_GT(model_options.version(), 0);
+}
+
 TEST(TextClassificationModelTest, SuggestSelection) {
   const std::string model_path = GetModelPath();
   int fd = open(model_path.c_str(), O_RDONLY);
@@ -256,8 +267,7 @@ TEST(TextClassificationModelTest, ClassifyText) {
                 {90, 103})));
 
   // Single word.
-  EXPECT_EQ("other",
-            FindBestResult(model->ClassifyText("Barack Obama", {0, 12})));
+  EXPECT_EQ("other", FindBestResult(model->ClassifyText("obama", {0, 5})));
   EXPECT_EQ("other", FindBestResult(model->ClassifyText("asdf", {0, 4})));
   EXPECT_EQ("<INVALID RESULTS>",
             FindBestResult(model->ClassifyText("asdf", {0, 0})));
@@ -301,6 +311,21 @@ TEST(TextClassificationModelTest, ClassifyTextWithHints) {
   EXPECT_EQ(model->ClassifyText("x", {0, 1}, 0),
             model->ClassifyText("x", {0, 1},
                                 TextClassificationModel::SELECTION_IS_URL));
+}
+
+TEST(TextClassificationModelTest, PhoneFiltering) {
+  const std::string model_path = GetModelPath();
+  int fd = open(model_path.c_str(), O_RDONLY);
+  std::unique_ptr<TestingTextClassificationModel> model(
+      new TestingTextClassificationModel(fd));
+  close(fd);
+
+  EXPECT_EQ("phone", FindBestResult(model->ClassifyText("phone: (123) 456 789",
+                                                        {7, 20}, 0)));
+  EXPECT_EQ("phone", FindBestResult(model->ClassifyText(
+                         "phone: (123) 456 789,0001112", {7, 25}, 0)));
+  EXPECT_EQ("other", FindBestResult(model->ClassifyText(
+                         "phone: (123) 456 789,0001112", {7, 28}, 0)));
 }
 
 }  // namespace
