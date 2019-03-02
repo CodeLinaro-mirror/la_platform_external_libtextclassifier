@@ -14,6 +14,9 @@
 // limitations under the License.
 //
 
+include "utils/named-extra.fbs";
+include "utils/zlib/buffer.fbs";
+
 file_identifier "TC3A";
 
 // Options to specify triggering behaviour per action class.
@@ -54,6 +57,97 @@ table TensorflowLiteModelSpec {
 }
 
 namespace libtextclassifier3;
+table TriggeringPreconditions {
+  // Lower bound thresholds for the smart reply model prediction output.
+  min_smart_reply_triggering_score:float;
+
+  // Maximum sensitive score for which actions and smart replies are shown.
+  max_sensitive_topic_score:float = 1;
+
+  // Whether to supress all model output when a conversation is classified as
+  // sensitive.
+  suppress_on_sensitive_topic:bool = true;
+
+  // Thresholds on the model prediction input.
+  // The minimal length of input to consider for prediction.
+  min_input_length:int = 0;
+
+  // The maximal length of input to consider for prediciton, -1 if unbounded.
+  max_input_length:int = -1;
+}
+
+namespace libtextclassifier3;
+table ActionSuggestionSpec {
+  // Type of the action suggestion.
+  type:string;
+
+  // Text of a smart reply action.
+  response_text:string;
+
+  // Score.
+  score:float;
+
+  // Extra information.
+  extra:[NamedVariant];
+}
+
+namespace libtextclassifier3.AnnotationActionsSpec_;
+table AnnotationMapping {
+  // The annotation collection.
+  annotation_collection:string;
+
+  // The action name to use.
+  action:ActionSuggestionSpec;
+
+  // Whether to use the score of the annotation as the action score.
+  use_annotation_score:bool = true;
+
+  // Minimum threshold for the annotation score for filtering.
+  min_annotation_score:float;
+}
+
+// Configuration for actions based on annotatations.
+namespace libtextclassifier3;
+table AnnotationActionsSpec {
+  annotation_mapping:[AnnotationActionsSpec_.AnnotationMapping];
+}
+
+// List of regular expression matchers.
+namespace libtextclassifier3.RulesModel_;
+table Rule {
+  // The regular expression pattern.
+  pattern:string;
+
+  compressed_pattern:CompressedBuffer;
+
+  // The actions to produce upon triggering.
+  actions:[ActionSuggestionSpec];
+}
+
+// Rule based actions.
+namespace libtextclassifier3;
+table RulesModel {
+  rule:[RulesModel_.Rule];
+}
+
+// Describes how intents should be generated for a particular action type.
+namespace libtextclassifier3.ActionsIntentFactoryModel_;
+table IntentGenerator {
+  // The action type.
+  action_type:string;
+
+  // The template generator lua code, either as text source or precompiled
+  // bytecode.
+  lua_template_generator:[ubyte];
+}
+
+// Describes how intents for the various action types should be generated.
+namespace libtextclassifier3;
+table ActionsIntentFactoryModel {
+  action:[ActionsIntentFactoryModel_.IntentGenerator];
+}
+
+namespace libtextclassifier3;
 table ActionsModel {
   // Comma-separated list of locales supported by the model as BCP 47 tags.
   locales:string;
@@ -64,23 +158,30 @@ table ActionsModel {
   // A name for the model that can be used e.g. for logging.
   name:string;
 
-  tflite_model_spec:libtextclassifier3.TensorflowLiteModelSpec;
+  tflite_model_spec:TensorflowLiteModelSpec;
 
   // Output classes.
   smart_reply_action_type:string;
 
-  action_type:[libtextclassifier3.ActionTypeOptions];
+  action_type:[ActionTypeOptions];
 
-  // Lower bound thresholds for model prediction output.
-  min_actions_confidence:float;
-
-  min_triggering_confidence:float;
-
-  // Maximum sensitive score for which actions and smart replies are shown.
-  max_sensitive_topic_score:float = 1;
+  // Triggering conditions of the model.
+  preconditions:TriggeringPreconditions;
 
   // Default number of smart reply predictions.
   num_smart_replies:int = 3;
+
+  // Length of message history to consider, -1 if unbounded.
+  max_conversation_history_length:int = 1;
+
+  // Configuration for mapping annotations to action suggestions.
+  annotation_actions_spec:AnnotationActionsSpec;
+
+  // Configuration for rules.
+  rules:RulesModel;
+
+  // Configuration for intent generation on Android.
+  android_intent_options:ActionsIntentFactoryModel;
 }
 
 root_type libtextclassifier3.ActionsModel;
