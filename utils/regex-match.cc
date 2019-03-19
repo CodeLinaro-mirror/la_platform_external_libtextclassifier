@@ -14,19 +14,20 @@
  * limitations under the License.
  */
 
-#include "utils/variant.h"
+#include "utils/regex-match.h"
 
 namespace libtextclassifier3 {
 
-std::map<std::string, Variant> AsVariantMap(
-    const flatbuffers::Vector<flatbuffers::Offset<NamedVariant>>* extra) {
-  std::map<std::string, Variant> result;
-  if (extra != nullptr) {
-    for (const NamedVariant* entry : *extra) {
-      result[entry->name()->str()] = Variant(entry->value());
-    }
+bool SetFieldFromCapturingGroup(const int group_id,
+                                const FlatbufferFieldPath* field_path,
+                                UniLib::RegexMatcher* matcher,
+                                ReflectiveFlatbuffer* flatbuffer) {
+  int status = UniLib::RegexMatcher::kNoError;
+  std::string group_text = matcher->Group(group_id, &status).ToUTF8String();
+  if (status != UniLib::RegexMatcher::kNoError || group_text.empty()) {
+    return false;
   }
-  return result;
+  return flatbuffer->Set(field_path, group_text);
 }
 
 }  // namespace libtextclassifier3
