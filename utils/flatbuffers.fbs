@@ -14,31 +14,19 @@
 // limitations under the License.
 //
 
-namespace libtextclassifier3.VariantValue_;
-enum Type : int {
-  NONE = 0,
-  INT_VALUE = 1,
-  INT64_VALUE = 2,
-  FLOAT_VALUE = 3,
-  DOUBLE_VALUE = 4,
-  BOOL_VALUE = 5,
-  STRING_VALUE = 6,
+// Specifies a field in a flatbuffer message.
+namespace libtextclassifier3;
+table FlatbufferField {
+  // Name of the field.
+  field_name:string;
+
+  // Offset of the field
+  field_offset:int;
 }
 
+// Specifies a (nested) field in a flatbuffer message.
 namespace libtextclassifier3;
-table VariantValue {
-  type:VariantValue_.Type;
-  int_value:int;
-  int64_value:long;
-  float_value:float;
-  double_value:double;
-  bool_value:bool;
-  string_value:string;
-}
-
-namespace libtextclassifier3;
-table NamedVariant {
-  name:string;
-  value:VariantValue;
+table FlatbufferFieldPath {
+  field:[FlatbufferField];
 }
 
