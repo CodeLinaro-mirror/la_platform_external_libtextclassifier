@@ -14,31 +14,28 @@
 // limitations under the License.
 //
 
-namespace libtextclassifier3.VariantValue_;
-enum Type : int {
-  NONE = 0,
-  INT_VALUE = 1,
-  INT64_VALUE = 2,
-  FLOAT_VALUE = 3,
-  DOUBLE_VALUE = 4,
-  BOOL_VALUE = 5,
-  STRING_VALUE = 6,
+namespace libtextclassifier3.test;
+
+table FlightNumberInfo {
+  carrier_code: string;
+  flight_code: int;
 }
 
-namespace libtextclassifier3;
-table VariantValue {
-  type:VariantValue_.Type;
-  int_value:int;
-  int64_value:long;
-  float_value:float;
-  double_value:double;
-  bool_value:bool;
-  string_value:string;
+table ContactInfo {
+  first_name: string;
+  last_name: string;
+  phone_number: string;
+  score: float;
 }
 
-namespace libtextclassifier3;
-table NamedVariant {
-  name:string;
-  value:VariantValue;
+table EntityData {
+  an_int_field: int;
+  a_long_field: int64;
+  a_bool_field: bool;
+  a_float_field: float;
+  a_double_field: double;
+  flight_number: FlightNumberInfo;
+  contact_info: ContactInfo;
 }
 
+root_type libtextclassifier3.test.EntityData;
