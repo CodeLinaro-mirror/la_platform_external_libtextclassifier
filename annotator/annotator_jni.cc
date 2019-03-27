@@ -24,6 +24,7 @@
 
 #include "annotator/annotator.h"
 #include "annotator/annotator_jni_common.h"
+#include "annotator/types.h"
 #include "utils/base/integral_types.h"
 #include "utils/calendar/calendar.h"
 #include "utils/intents/intent-generator.h"
@@ -65,7 +66,9 @@ namespace {
 
 jobjectArray ClassificationResultsWithIntentsToJObjectArray(
     JNIEnv* env, const IntentGenerator* intent_generator,
-    const ClassificationOptions* options, StringPiece selection_text,
+    const RemoteActionTemplatesHandler* remote_action_templates_handler,
+    const jstring device_locale, const ClassificationOptions* options,
+    const std::string& context, const CodepointSpan& selection_indices,
     const std::vector<ClassificationResult>& classification_result) {
   const ScopedLocalRef<jclass> result_class(
       env->FindClass(TC3_PACKAGE_PATH TC3_ANNOTATOR_CLASS_NAME_STR
@@ -88,18 +91,14 @@ jobjectArray ClassificationResultsWithIntentsToJObjectArray(
       result_class.get(), "<init>",
       "(Ljava/lang/String;FL" TC3_PACKAGE_PATH TC3_ANNOTATOR_CLASS_NAME_STR
       "$DatetimeResult;[BLjava/lang/String;Ljava/lang/String;Ljava/lang/String;"
-      "Ljava/lang/String;Ljava/lang/String;[L" TC3_PACKAGE_PATH
+      "Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;"
+      "Ljava/lang/String;[L" TC3_PACKAGE_PATH
           TC3_REMOTE_ACTION_TEMPLATE_CLASS_NAME_STR ";)V");
   const jmethodID datetime_parse_class_constructor =
       env->GetMethodID(datetime_parse_class.get(), "<init>", "(JI)V");
 
   const jobjectArray results = env->NewObjectArray(classification_result.size(),
                                                    result_class.get(), nullptr);
-
-  std::unique_ptr<RemoteActionTemplatesHandler> remote_action_templates_handler;
-  if (intent_generator != nullptr) {
-    remote_action_templates_handler = RemoteActionTemplatesHandler::Create(env);
-  }
 
   for (int i = 0; i < classification_result.size(); i++) {
     jstring row_string =
@@ -155,14 +154,32 @@ jobjectArray ClassificationResultsWithIntentsToJObjectArray(
           classification_result[i].contact_phone_number.c_str());
     }
 
-    jobject remote_action_templates_result = nullptr;
+    jstring contact_id = nullptr;
+    if (!classification_result[i].contact_id.empty()) {
+      contact_id =
+          env->NewStringUTF(classification_result[i].contact_id.c_str());
+    }
 
-    if (intent_generator != nullptr &&
+    jstring app_name = nullptr;
+    if (!classification_result[i].app_name.empty()) {
+      app_name = env->NewStringUTF(classification_result[i].app_name.c_str());
+    }
+
+    jstring app_package_name = nullptr;
+    if (!classification_result[i].app_package_name.empty()) {
+      app_package_name =
+          env->NewStringUTF(classification_result[i].app_package_name.c_str());
+    }
+
+    jobject remote_action_templates_result = nullptr;
+    // Only generate RemoteActionTemplate for the top classification result
+    // as classifyText does not need RemoteAction from other results anyway.
+    if (i == 0 && intent_generator != nullptr &&
         remote_action_templates_handler != nullptr) {
       std::vector<RemoteActionTemplate> remote_action_templates =
-          intent_generator->GenerateIntents(classification_result[i],
-                                            options->reference_time_ms_utc,
-                                            selection_text);
+          intent_generator->GenerateIntents(
+              device_locale, classification_result[i],
+              options->reference_time_ms_utc, context, selection_indices);
       remote_action_templates_result =
           remote_action_templates_handler->RemoteActionTemplatesToJObjectArray(
               remote_action_templates);
@@ -173,7 +190,7 @@ jobjectArray ClassificationResultsWithIntentsToJObjectArray(
         static_cast<jfloat>(classification_result[i].score), row_datetime_parse,
         serialized_knowledge_result, contact_name, contact_given_name,
         contact_nickname, contact_email_address, contact_phone_number,
-        remote_action_templates_result);
+        contact_id, app_name, app_package_name, remote_action_templates_result);
     env->SetObjectArrayElement(results, i, result);
     env->DeleteLocalRef(result);
   }
@@ -185,8 +202,12 @@ jobjectArray ClassificationResultsToJObjectArray(
     const std::vector<ClassificationResult>& classification_result) {
   return ClassificationResultsWithIntentsToJObjectArray(
       env, /*(unused) intent_generator=*/nullptr,
+      /*(unused) remote_action_templates_handler=*/nullptr,
+      /*(unused) devide_locale=*/nullptr,
       /*(unusued) options=*/nullptr,
-      /*(unused) selection_text=*/"", classification_result);
+      /*(unused) selection_text=*/"",
+      /*(unused) selection_indices=*/{kInvalidIndex, kInvalidIndex},
+      classification_result);
 }
 
 CodepointSpan ConvertIndicesBMPUTF8(const std::string& utf8_str,
@@ -377,6 +398,25 @@ TC3_JNI_METHOD(jboolean, TC3_ANNOTATOR_CLASS_NAME,
   return model->InitializeContactEngine(serialized_config_string);
 }
 
+TC3_JNI_METHOD(jboolean, TC3_ANNOTATOR_CLASS_NAME,
+               nativeInitializeInstalledAppEngine)
+(JNIEnv* env, jobject thiz, jlong ptr, jbyteArray serialized_config) {
+  if (!ptr) {
+    return false;
+  }
+
+  Annotator* model = reinterpret_cast<Annotator*>(ptr);
+
+  std::string serialized_config_string;
+  const int length = env->GetArrayLength(serialized_config);
+  serialized_config_string.resize(length);
+  env->GetByteArrayRegion(serialized_config, 0, length,
+                          reinterpret_cast<jbyte*>(const_cast<char*>(
+                              serialized_config_string.data())));
+
+  return model->InitializeInstalledAppEngine(serialized_config_string);
+}
+
 TC3_JNI_METHOD(jintArray, TC3_ANNOTATOR_CLASS_NAME, nativeSuggestSelection)
 (JNIEnv* env, jobject thiz, jlong ptr, jstring context, jint selection_begin,
  jint selection_end, jobject options) {
@@ -401,7 +441,8 @@ TC3_JNI_METHOD(jintArray, TC3_ANNOTATOR_CLASS_NAME, nativeSuggestSelection)
 
 TC3_JNI_METHOD(jobjectArray, TC3_ANNOTATOR_CLASS_NAME, nativeClassifyText)
 (JNIEnv* env, jobject thiz, jlong ptr, jstring context, jint selection_begin,
- jint selection_end, jobject options, jobject app_context) {
+ jint selection_end, jobject options, jobject app_context,
+ jstring device_locale) {
   if (!ptr) {
     return nullptr;
   }
@@ -416,18 +457,26 @@ TC3_JNI_METHOD(jobjectArray, TC3_ANNOTATOR_CLASS_NAME, nativeClassifyText)
       ff_model->ClassifyText(context_utf8, input_indices,
                              classification_options);
 
-  std::shared_ptr<libtextclassifier3::JniCache> jni_cache(
-      libtextclassifier3::JniCache::Create(env));
-  std::unique_ptr<libtextclassifier3::IntentGenerator> intent_generator(
-      new libtextclassifier3::IntentGenerator(
-          ff_model->ViewModel()->intent_options(), jni_cache, app_context));
+  if (app_context != nullptr) {
+    std::unique_ptr<libtextclassifier3::IntentGenerator> intent_generator;
+    std::shared_ptr<libtextclassifier3::JniCache> jni_cache(
+        libtextclassifier3::JniCache::Create(env));
+    intent_generator =
+        libtextclassifier3::IntentGenerator::CreateIntentGenerator(
+            ff_model->ViewModel()->intent_options(),
+            ff_model->ViewModel()->resources(), jni_cache, app_context,
+            ff_model->entity_data_schema());
+    std::unique_ptr<libtextclassifier3::RemoteActionTemplatesHandler>
+        remote_actions_templates_handler =
+            libtextclassifier3::RemoteActionTemplatesHandler::Create(env,
+                                                                     jni_cache);
 
-  libtextclassifier3::StringPiece selection_text(
-      context_utf8.data() + input_indices.first,
-      input_indices.second - input_indices.first);
-  return ClassificationResultsWithIntentsToJObjectArray(
-      env, intent_generator.get(), &classification_options, selection_text,
-      classification_result);
+    return ClassificationResultsWithIntentsToJObjectArray(
+        env, intent_generator.get(), remote_actions_templates_handler.get(),
+        device_locale, &classification_options, context_utf8, input_indices,
+        classification_result);
+  }
+  return ClassificationResultsToJObjectArray(env, classification_result);
 }
 
 TC3_JNI_METHOD(jobjectArray, TC3_ANNOTATOR_CLASS_NAME, nativeAnnotate)
@@ -470,6 +519,25 @@ TC3_JNI_METHOD(jobjectArray, TC3_ANNOTATOR_CLASS_NAME, nativeAnnotate)
   }
   env->DeleteLocalRef(result_class);
   return results;
+}
+
+TC3_JNI_METHOD(jbyteArray, TC3_ANNOTATOR_CLASS_NAME,
+               nativeLookUpKnowledgeEntity)
+(JNIEnv* env, jobject thiz, jlong ptr, jstring id) {
+  if (!ptr) {
+    return nullptr;
+  }
+  Annotator* model = reinterpret_cast<Annotator*>(ptr);
+  const std::string id_utf8 = ToStlString(env, id);
+  std::string serialized_knowledge_result;
+  if (!model->LookUpKnowledgeEntity(id_utf8, &serialized_knowledge_result)) {
+    return nullptr;
+  }
+  jbyteArray result = env->NewByteArray(serialized_knowledge_result.size());
+  env->SetByteArrayRegion(
+      result, 0, serialized_knowledge_result.size(),
+      reinterpret_cast<const jbyte*>(serialized_knowledge_result.data()));
+  return result;
 }
 
 TC3_JNI_METHOD(void, TC3_ANNOTATOR_CLASS_NAME, nativeCloseAnnotator)

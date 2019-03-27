@@ -14,23 +14,14 @@
  * limitations under the License.
  */
 
-#include "utils/utf8/unilib.h"
+#include "utils/utf8/unilib_test-include.h"
 
-#include "utils/base/logging.h"
-#include "utils/utf8/unicodetext.h"
 #include "gmock/gmock.h"
-#include "gtest/gtest.h"
 
 namespace libtextclassifier3 {
-namespace {
+namespace test_internal {
 
 using ::testing::ElementsAre;
-
-class UniLibTest : public ::testing::Test {
- protected:
-  UniLibTest() : INIT_UNILIB_FOR_TESTING(unilib_) {}
-  UniLib unilib_;
-};
 
 TEST_F(UniLibTest, CharacterClassesAscii) {
   EXPECT_TRUE(unilib_.IsOpeningBracket('('));
@@ -50,7 +41,6 @@ TEST_F(UniLibTest, CharacterClassesAscii) {
   EXPECT_EQ(unilib_.GetPairedBracket('}'), '{');
 }
 
-#ifndef TC3_UNILIB_DUMMY
 TEST_F(UniLibTest, CharacterClassesUnicode) {
   EXPECT_TRUE(unilib_.IsOpeningBracket(0x0F3C));  // TIBET ANG KHANG GYON
   EXPECT_TRUE(unilib_.IsClosingBracket(0x0F3D));  // TIBET ANG KHANG GYAS
@@ -72,7 +62,6 @@ TEST_F(UniLibTest, CharacterClassesUnicode) {
   EXPECT_EQ(unilib_.GetPairedBracket(0x0F3C), 0x0F3D);
   EXPECT_EQ(unilib_.GetPairedBracket(0x0F3D), 0x0F3C);
 }
-#endif  // ndef TC3_UNILIB_DUMMY
 
 TEST_F(UniLibTest, RegexInterface) {
   const UnicodeText regex_pattern =
@@ -89,7 +78,6 @@ TEST_F(UniLibTest, RegexInterface) {
   TC3_LOG(INFO) << matcher->Group(0, &status).size_codepoints();
 }
 
-#ifdef TC3_UNILIB_ICU
 TEST_F(UniLibTest, Regex) {
   // The smiley face is a 4-byte UTF8 codepoint 0x1F60B, and it's important to
   // test the regex functionality with it to verify we are handling the indices
@@ -126,15 +114,13 @@ TEST_F(UniLibTest, Regex) {
   EXPECT_EQ(matcher->Group(0, &status).ToUTF8String(), "0123😋");
   EXPECT_EQ(status, UniLib::RegexMatcher::kNoError);
 }
-#endif  // TC3_UNILIB_ICU
 
-#ifdef TC3_UNILIB_ICU
 TEST_F(UniLibTest, RegexGroups) {
   // The smiley face is a 4-byte UTF8 codepoint 0x1F60B, and it's important to
   // test the regex functionality with it to verify we are handling the indices
   // correctly.
-  const UnicodeText regex_pattern = UTF8ToUnicodeText(
-      "(?<group1>[0-9])(?<group2>[0-9]+)😋", /*do_copy=*/false);
+  const UnicodeText regex_pattern =
+      UTF8ToUnicodeText("([0-9])([0-9]+)😋", /*do_copy=*/false);
   std::unique_ptr<UniLib::RegexPattern> pattern =
       unilib_.CreateRegexPattern(regex_pattern);
   int status;
@@ -163,9 +149,6 @@ TEST_F(UniLibTest, RegexGroups) {
   EXPECT_EQ(matcher->Group(2, &status).ToUTF8String(), "123");
   EXPECT_EQ(status, UniLib::RegexMatcher::kNoError);
 }
-#endif  // TC3_UNILIB_ICU
-
-#ifdef TC3_UNILIB_ICU
 
 TEST_F(UniLibTest, BreakIterator) {
   const UnicodeText text = UTF8ToUnicodeText("some text", /*do_copy=*/false);
@@ -178,9 +161,7 @@ TEST_F(UniLibTest, BreakIterator) {
   }
   EXPECT_THAT(break_indices, ElementsAre(4, 5, 9));
 }
-#endif  // TC3_UNILIB_ICU
 
-#ifdef TC3_UNILIB_ICU
 TEST_F(UniLibTest, BreakIterator4ByteUTF8) {
   const UnicodeText text = UTF8ToUnicodeText("😀😂😋", /*do_copy=*/false);
   std::unique_ptr<UniLib::BreakIterator> iterator =
@@ -192,18 +173,14 @@ TEST_F(UniLibTest, BreakIterator4ByteUTF8) {
   }
   EXPECT_THAT(break_indices, ElementsAre(1, 2, 3));
 }
-#endif  // TC3_UNILIB_ICU
 
-#ifndef TC3_UNILIB_JAVAICU
 TEST_F(UniLibTest, IntegerParse) {
   int result;
   EXPECT_TRUE(
       unilib_.ParseInt32(UTF8ToUnicodeText("123", /*do_copy=*/false), &result));
   EXPECT_EQ(result, 123);
 }
-#endif  // ndef TC3_UNILIB_JAVAICU
 
-#ifdef TC3_UNILIB_ICU
 TEST_F(UniLibTest, IntegerParseFullWidth) {
   int result;
   // The input string here is full width
@@ -211,16 +188,13 @@ TEST_F(UniLibTest, IntegerParseFullWidth) {
                                  &result));
   EXPECT_EQ(result, 123);
 }
-#endif  // TC3_UNILIB_ICU
 
-#ifdef TC3_UNILIB_ICU
 TEST_F(UniLibTest, IntegerParseFullWidthWithAlpha) {
   int result;
   // The input string here is full width
   EXPECT_FALSE(unilib_.ParseInt32(UTF8ToUnicodeText("１a３", /*do_copy=*/false),
                                   &result));
 }
-#endif  // TC3_UNILIB_ICU
 
-}  // namespace
+}  // namespace test_internal
 }  // namespace libtextclassifier3

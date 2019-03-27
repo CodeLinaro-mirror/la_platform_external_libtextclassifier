@@ -75,7 +75,7 @@ class UnicodeText {
     typedef const_iterator CI;
 
    public:
-    typedef std::input_iterator_tag iterator_category;
+    typedef std::bidirectional_iterator_tag iterator_category;
     typedef char32 value_type;
     typedef int difference_type;
     typedef void pointer;            // (Not needed.)
@@ -172,6 +172,7 @@ class UnicodeText {
   void clear();
 
   std::string ToUTF8String() const;
+  std::string UTF8Substring(int first, int last) const;
   static std::string UTF8Substring(const const_iterator& first,
                                    const const_iterator& last);
 
