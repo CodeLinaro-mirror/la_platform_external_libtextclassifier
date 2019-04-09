@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "annotator/token-feature-extractor.h"
+#include "utils/token-feature-extractor.h"
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
