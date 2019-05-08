@@ -115,7 +115,9 @@ TEST(TextEncoderTest, SimpleEncoder) {
   m.SetMaxOutputLength(10);
   m.SetInt32Attribute({7});
   m.SetFloatAttribute({3.f});
+
   m.Invoke();
+
   EXPECT_EQ(m.GetEncodedLength(), 5);
   EXPECT_THAT(m.GetOutputEncoding(),
               testing::ElementsAre(1, 90, 547, 58, 2, 2, 2, 2, 2, 2));
@@ -134,7 +136,9 @@ TEST(TextEncoderTest, ManyStrings) {
   m.SetFloatAttribute({5.f, 4.f, 3.f});
   m.SetInputText({"Hello", "Hi", "Bye"});
   m.SetMaxOutputLength(10);
+
   m.Invoke();
+
   EXPECT_EQ(m.GetEncodedLength(), 10);
   EXPECT_THAT(m.GetOutputEncoding(),
               testing::ElementsAre(547, 58, 2, 1, 862, 2, 1, 1919, 19, 2));
@@ -153,7 +157,9 @@ TEST(TextEncoderTest, LongStrings) {
   m.SetFloatAttribute({5.f, 4.f, 3.f, 2.f});
   m.SetInputText({"Hello", "Hi", "Bye", "Hi"});
   m.SetMaxOutputLength(9);
+
   m.Invoke();
+
   EXPECT_EQ(m.GetEncodedLength(), 9);
   EXPECT_THAT(m.GetOutputEncoding(),
               testing::ElementsAre(862, 2, 1, 1919, 19, 2, 1, 862, 2));

@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 
+// An encoder that produces positional and attributes encodings for a
+// transformer style model based on sentence piece segmentation of text.
+
 #ifndef LIBTEXTCLASSIFIER_UTILS_TFLITE_TEXT_ENCODER_H_
 #define LIBTEXTCLASSIFIER_UTILS_TFLITE_TEXT_ENCODER_H_
 
