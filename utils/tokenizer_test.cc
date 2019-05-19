@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "annotator/tokenizer.h"
+#include "utils/tokenizer.h"
 
 #include <vector>
 
@@ -28,33 +28,55 @@ using testing::ElementsAreArray;
 
 class TestingTokenizer : public Tokenizer {
  public:
-  explicit TestingTokenizer(
-      const std::vector<const TokenizationCodepointRange*>&
-          codepoint_range_configs,
-      bool split_on_script_change)
-      : Tokenizer(codepoint_range_configs, split_on_script_change) {}
+  TestingTokenizer(
+      const TokenizationType type, const UniLib* unilib,
+      const std::vector<const TokenizationCodepointRange*>& codepoint_ranges,
+      const std::vector<const CodepointRange*>&
+          internal_tokenizer_codepoint_ranges,
+      const bool split_on_script_change,
+      const bool icu_preserve_whitespace_tokens)
+      : Tokenizer(type, unilib, codepoint_ranges,
+                  internal_tokenizer_codepoint_ranges, split_on_script_change,
+                  icu_preserve_whitespace_tokens) {}
 
   using Tokenizer::FindTokenizationRange;
 };
 
 class TestingTokenizerProxy {
  public:
-  explicit TestingTokenizerProxy(
+  TestingTokenizerProxy(
+      TokenizationType type,
       const std::vector<TokenizationCodepointRangeT>& codepoint_range_configs,
-      bool split_on_script_change) {
-    int num_configs = codepoint_range_configs.size();
+      const std::vector<CodepointRangeT>& internal_codepoint_range_configs,
+      const bool split_on_script_change,
+      const bool icu_preserve_whitespace_tokens)
+      : INIT_UNILIB_FOR_TESTING(unilib_) {
+    const int num_configs = codepoint_range_configs.size();
     std::vector<const TokenizationCodepointRange*> configs_fb;
-    buffers_.reserve(num_configs);
+    configs_fb.reserve(num_configs);
+    const int num_internal_configs = internal_codepoint_range_configs.size();
+    std::vector<const CodepointRange*> internal_configs_fb;
+    internal_configs_fb.reserve(num_internal_configs);
+    buffers_.reserve(num_configs + num_internal_configs);
     for (int i = 0; i < num_configs; i++) {
       flatbuffers::FlatBufferBuilder builder;
       builder.Finish(CreateTokenizationCodepointRange(
           builder, &codepoint_range_configs[i]));
       buffers_.push_back(builder.Release());
-      configs_fb.push_back(
-          flatbuffers::GetRoot<TokenizationCodepointRange>(buffers_[i].data()));
+      configs_fb.push_back(flatbuffers::GetRoot<TokenizationCodepointRange>(
+          buffers_.back().data()));
     }
-    tokenizer_ = std::unique_ptr<TestingTokenizer>(
-        new TestingTokenizer(configs_fb, split_on_script_change));
+    for (int i = 0; i < num_internal_configs; i++) {
+      flatbuffers::FlatBufferBuilder builder;
+      builder.Finish(
+          CreateCodepointRange(builder, &internal_codepoint_range_configs[i]));
+      buffers_.push_back(builder.Release());
+      internal_configs_fb.push_back(
+          flatbuffers::GetRoot<CodepointRange>(buffers_.back().data()));
+    }
+    tokenizer_ = std::unique_ptr<TestingTokenizer>(new TestingTokenizer(
+        type, &unilib_, configs_fb, internal_configs_fb, split_on_script_change,
+        icu_preserve_whitespace_tokens));
   }
 
   TokenizationCodepointRange_::Role TestFindTokenizationRole(int c) const {
@@ -72,6 +94,7 @@ class TestingTokenizerProxy {
   }
 
  private:
+  UniLib unilib_;
   std::vector<flatbuffers::DetachedBuffer> buffers_;
   std::unique_ptr<TestingTokenizer> tokenizer_;
 };
@@ -98,7 +121,9 @@ TEST(TokenizerTest, FindTokenizationRange) {
   config->end = 12345;
   config->role = TokenizationCodepointRange_::Role_TOKEN_SEPARATOR;
 
-  TestingTokenizerProxy tokenizer(configs, /*split_on_script_change=*/false);
+  TestingTokenizerProxy tokenizer(TokenizationType_INTERNAL_TOKENIZER, configs,
+                                  {}, /*split_on_script_change=*/false,
+                                  /*icu_preserve_whitespace_tokens=*/false);
 
   // Test hits to the first group.
   EXPECT_EQ(tokenizer.TestFindTokenizationRole(0),
@@ -142,7 +167,10 @@ TEST(TokenizerTest, TokenizeOnSpace) {
   config->end = 33;
   config->role = TokenizationCodepointRange_::Role_WHITESPACE_SEPARATOR;
 
-  TestingTokenizerProxy tokenizer(configs, /*split_on_script_change=*/false);
+  TestingTokenizerProxy tokenizer(TokenizationType_INTERNAL_TOKENIZER, configs,
+                                  {},
+                                  /*split_on_script_change=*/false,
+                                  /*icu_preserve_whitespace_tokens=*/false);
   std::vector<Token> tokens = tokenizer.Tokenize("Hello world!");
 
   EXPECT_THAT(tokens,
@@ -173,7 +201,10 @@ TEST(TokenizerTest, TokenizeOnSpaceAndScriptChange) {
   config->role = TokenizationCodepointRange_::Role_DEFAULT_ROLE;
   config->script_id = 1;
 
-  TestingTokenizerProxy tokenizer(configs, /*split_on_script_change=*/true);
+  TestingTokenizerProxy tokenizer(TokenizationType_INTERNAL_TOKENIZER, configs,
+                                  {},
+                                  /*split_on_script_change=*/true,
+                                  /*icu_preserve_whitespace_tokens=*/false);
   EXPECT_THAT(tokenizer.Tokenize("앨라배마 주 전화(123) 456-789웹사이트"),
               std::vector<Token>({Token("앨라배마", 0, 4), Token("주", 5, 6),
                                   Token("전화", 7, 10), Token("(123)", 10, 15),
@@ -305,7 +336,10 @@ TEST(TokenizerTest, TokenizeComplex) {
   config->end = 0x0E7F + 1;
   config->role = TokenizationCodepointRange_::Role_TOKEN_SEPARATOR;
 
-  TestingTokenizerProxy tokenizer(configs, /*split_on_script_change=*/false);
+  TestingTokenizerProxy tokenizer(TokenizationType_INTERNAL_TOKENIZER, configs,
+                                  {},
+                                  /*split_on_script_change=*/false,
+                                  /*icu_preserve_whitespace_tokens=*/false);
   std::vector<Token> tokens;
 
   tokens = tokenizer.Tokenize(
@@ -329,6 +363,123 @@ TEST(TokenizerTest, TokenizeComplex) {
                         Token("ゃ", 16, 17)}));
   // clang-format on
 }
+
+#ifdef TC3_TEST_ICU
+TEST(TokenizerTest, ICUTokenize) {
+  TestingTokenizerProxy tokenizer(TokenizationType_ICU, {}, {},
+                                  /*split_on_script_change=*/false,
+                                  /*icu_preserve_whitespace_tokens=*/false);
+  std::vector<Token> tokens = tokenizer.Tokenize("พระบาทสมเด็จพระปรมิ");
+  ASSERT_EQ(tokens,
+            // clang-format off
+            std::vector<Token>({Token("พระบาท", 0, 6),
+                                Token("สมเด็จ", 6, 12),
+                                Token("พระ", 12, 15),
+                                Token("ปร", 15, 17),
+                                Token("มิ", 17, 19)}));
+  // clang-format on
+}
+
+TEST(TokenizerTest, ICUTokenizeWithWhitespaces) {
+  TestingTokenizerProxy tokenizer(TokenizationType_ICU, {}, {},
+                                  /*split_on_script_change=*/false,
+                                  /*icu_preserve_whitespace_tokens=*/true);
+  std::vector<Token> tokens = tokenizer.Tokenize("พระบาท สมเด็จ พระ ปร มิ");
+  ASSERT_EQ(tokens,
+            // clang-format off
+            std::vector<Token>({Token("พระบาท", 0, 6),
+                                Token(" ", 6, 7),
+                                Token("สมเด็จ", 7, 13),
+                                Token(" ", 13, 14),
+                                Token("พระ", 14, 17),
+                                Token(" ", 17, 18),
+                                Token("ปร", 18, 20),
+                                Token(" ", 20, 21),
+                                Token("มิ", 21, 23)}));
+  // clang-format on
+}
+
+TEST(TokenizerTest, MixedTokenize) {
+  std::vector<TokenizationCodepointRangeT> configs;
+  TokenizationCodepointRangeT* config;
+
+  configs.emplace_back();
+  config = &configs.back();
+  config->start = 32;
+  config->end = 33;
+  config->role = TokenizationCodepointRange_::Role_WHITESPACE_SEPARATOR;
+
+  std::vector<CodepointRangeT> internal_configs;
+  CodepointRangeT* interal_config;
+
+  internal_configs.emplace_back();
+  interal_config = &internal_configs.back();
+  interal_config->start = 0;
+  interal_config->end = 128;
+
+  internal_configs.emplace_back();
+  interal_config = &internal_configs.back();
+  interal_config->start = 128;
+  interal_config->end = 256;
+
+  internal_configs.emplace_back();
+  interal_config = &internal_configs.back();
+  interal_config->start = 256;
+  interal_config->end = 384;
+
+  internal_configs.emplace_back();
+  interal_config = &internal_configs.back();
+  interal_config->start = 384;
+  interal_config->end = 592;
+
+  TestingTokenizerProxy tokenizer(TokenizationType_MIXED, configs,
+                                  internal_configs,
+                                  /*split_on_script_change=*/false,
+                                  /*icu_preserve_whitespace_tokens=*/false);
+
+  std::vector<Token> tokens = tokenizer.Tokenize(
+      "こんにちはJapanese-ląnguagę text 世界 http://www.google.com/");
+  ASSERT_EQ(tokens,
+            // clang-format off
+            std::vector<Token>({Token("こんにちは", 0, 5),
+                                Token("Japanese-ląnguagę", 5, 22),
+                                Token("text", 23, 27),
+                                Token("世界", 28, 30),
+                                Token("http://www.google.com/", 31, 53)}));
+  // clang-format on
+}
+
+TEST(TokenizerTest, InternalTokenizeOnScriptChange) {
+  std::vector<TokenizationCodepointRangeT> configs;
+  TokenizationCodepointRangeT* config;
+
+  configs.emplace_back();
+  config = &configs.back();
+  config->start = 0;
+  config->end = 256;
+  config->role = TokenizationCodepointRange_::Role_DEFAULT_ROLE;
+
+  {
+    TestingTokenizerProxy tokenizer(TokenizationType_INTERNAL_TOKENIZER,
+                                    configs, {},
+                                    /*split_on_script_change=*/false,
+                                    /*icu_preserve_whitespace_tokens=*/false);
+
+    EXPECT_EQ(tokenizer.Tokenize("앨라배마123웹사이트"),
+              std::vector<Token>({Token("앨라배마123웹사이트", 0, 11)}));
+  }
+
+  {
+    TestingTokenizerProxy tokenizer(TokenizationType_INTERNAL_TOKENIZER,
+                                    configs, {},
+                                    /*split_on_script_change=*/true,
+                                    /*icu_preserve_whitespace_tokens=*/false);
+    EXPECT_EQ(tokenizer.Tokenize("앨라배마123웹사이트"),
+              std::vector<Token>({Token("앨라배마", 0, 4), Token("123", 4, 7),
+                                  Token("웹사이트", 7, 11)}));
+  }
+}
+#endif
 
 }  // namespace
 }  // namespace libtextclassifier3
