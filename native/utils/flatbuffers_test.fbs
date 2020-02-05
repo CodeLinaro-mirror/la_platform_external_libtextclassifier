@@ -42,6 +42,8 @@ table EntityData {
   flight_number: FlightNumberInfo;
   contact_info: ContactInfo;
   reminders: [Reminder];
+  numbers: [int];
+  strings: [string];
 }
 
 root_type libtextclassifier3.test.EntityData;
