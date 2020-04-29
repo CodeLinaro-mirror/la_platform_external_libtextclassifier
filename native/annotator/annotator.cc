@@ -17,8 +17,8 @@
 #include "annotator/annotator.h"
 
 #include <algorithm>
-#include <cctype>
 #include <cmath>
+#include <cstddef>
 #include <iterator>
 #include <numeric>
 #include <string>
@@ -29,6 +29,8 @@
 #include "annotator/model_generated.h"
 #include "annotator/types.h"
 #include "utils/base/logging.h"
+#include "utils/base/status.h"
+#include "utils/base/statusor.h"
 #include "utils/checksum.h"
 #include "utils/i18n/locale.h"
 #include "utils/math/softmax.h"
@@ -38,6 +40,7 @@
 #include "utils/strings/numbers.h"
 #include "utils/strings/split.h"
 #include "utils/utf8/unicodetext.h"
+#include "utils/utf8/unilib-common.h"
 #include "utils/zlib/zlib_regex.h"
 
 namespace libtextclassifier3 {
@@ -119,6 +122,37 @@ std::unordered_set<char32> FlatbuffersIntVectorToChar32UnorderedSet(
     ints_set.insert(static_cast<char32>(value));
   }
   return ints_set;
+}
+
+DateAnnotationOptions ToDateAnnotationOptions(
+    const GrammarDatetimeModel_::AnnotationOptions* fb_annotation_options,
+    const std::string& reference_timezone, const int64 reference_time_ms_utc) {
+  DateAnnotationOptions result_annotation_options;
+  result_annotation_options.base_timestamp_millis = reference_time_ms_utc;
+  result_annotation_options.reference_timezone = reference_timezone;
+  if (fb_annotation_options != nullptr) {
+    result_annotation_options.enable_special_day_offset =
+        fb_annotation_options->enable_special_day_offset();
+    result_annotation_options.merge_adjacent_components =
+        fb_annotation_options->merge_adjacent_components();
+    result_annotation_options.enable_date_range =
+        fb_annotation_options->enable_date_range();
+    result_annotation_options.include_preposition =
+        fb_annotation_options->include_preposition();
+    if (fb_annotation_options->extra_requested_dates() != nullptr) {
+      for (const auto& extra_requested_date :
+           *fb_annotation_options->extra_requested_dates()) {
+        result_annotation_options.extra_requested_dates.push_back(
+            extra_requested_date->str());
+      }
+    }
+    if (fb_annotation_options->ignored_spans() != nullptr) {
+      for (const auto& ignored_span : *fb_annotation_options->ignored_spans()) {
+        result_annotation_options.ignored_spans.push_back(ignored_span->str());
+      }
+    }
+  }
+  return result_annotation_options;
 }
 
 }  // namespace
@@ -412,13 +446,17 @@ void Annotator::ValidateAndInitialize() {
         /*tokenizer_options=*/
         model_->grammar_datetime_model()->grammar_tokenizer_options(),
         *calendarlib_,
-        /*datetime_rules=*/model_->grammar_datetime_model()->datetime_rules()));
+        /*datetime_rules=*/model_->grammar_datetime_model()->datetime_rules(),
+        model_->grammar_datetime_model()->target_classification_score(),
+        model_->grammar_datetime_model()->priority_score()));
     if (!cfg_datetime_parser_) {
       TC3_LOG(ERROR) << "Could not initialize context free grammar based "
                         "datetime parser.";
       return;
     }
-  } else if (model_->datetime_model()) {
+  }
+
+  if (model_->datetime_model()) {
     datetime_parser_ = DatetimeParser::Instance(
         model_->datetime_model(), *unilib_, *calendarlib_, decompressor.get());
     if (!datetime_parser_) {
@@ -480,6 +518,11 @@ void Annotator::ValidateAndInitialize() {
   } else {
     entity_data_schema_ = nullptr;
     entity_data_builder_ = nullptr;
+  }
+
+  if (model_->grammar_model()) {
+    grammar_annotator_.reset(new GrammarAnnotator(
+        unilib_, model_->grammar_model(), entity_data_builder_.get()));
   }
 
   if (model_->triggering_locales() &&
@@ -586,25 +629,19 @@ bool Annotator::InitializeInstalledAppEngine(
 
 void Annotator::SetLangId(const libtextclassifier3::mobile::lang_id::LangId* lang_id) {
   lang_id_ = lang_id;
-
-  if (model_->translate_annotator_options() &&
+  if (lang_id_ != nullptr && model_->translate_annotator_options() &&
       model_->translate_annotator_options()->enabled()) {
     translate_annotator_.reset(new TranslateAnnotator(
         model_->translate_annotator_options(), lang_id_, unilib_));
+  } else {
+    translate_annotator_.reset(nullptr);
   }
 }
 
-bool Annotator::InitializePersonNameEngineFromFileDescriptor(int fd, int offset,
-                                                             int size) {
-  std::unique_ptr<ScopedMmap> mmap(new ScopedMmap(fd, offset, size));
-
-  if (!mmap->handle().ok()) {
-    TC3_LOG(ERROR) << "Mmap for person name model failed.";
-    return false;
-  }
-
-  const PersonNameModel* person_name_model = LoadAndVerifyPersonNameModel(
-      mmap->handle().start(), mmap->handle().num_bytes());
+bool Annotator::InitializePersonNameEngineFromUnownedBuffer(const void* buffer,
+                                                            int size) {
+  const PersonNameModel* person_name_model =
+      LoadAndVerifyPersonNameModel(buffer, size);
 
   if (person_name_model == nullptr) {
     TC3_LOG(ERROR) << "Person name model verification failed.";
@@ -616,13 +653,35 @@ bool Annotator::InitializePersonNameEngineFromFileDescriptor(int fd, int offset,
   }
 
   std::unique_ptr<PersonNameEngine> person_name_engine(
-      new PersonNameEngine(unilib_));
+      new PersonNameEngine(selection_feature_processor_.get(), unilib_));
   if (!person_name_engine->Initialize(person_name_model)) {
     TC3_LOG(ERROR) << "Failed to initialize the person name engine.";
     return false;
   }
   person_name_engine_ = std::move(person_name_engine);
   return true;
+}
+
+bool Annotator::InitializePersonNameEngineFromScopedMmap(
+    const ScopedMmap& mmap) {
+  if (!mmap.handle().ok()) {
+    TC3_LOG(ERROR) << "Mmap for person name model failed.";
+    return false;
+  }
+
+  return InitializePersonNameEngineFromUnownedBuffer(mmap.handle().start(),
+                                                     mmap.handle().num_bytes());
+}
+
+bool Annotator::InitializePersonNameEngineFromPath(const std::string& path) {
+  std::unique_ptr<ScopedMmap> mmap(new ScopedMmap(path));
+  return InitializePersonNameEngineFromScopedMmap(*mmap);
+}
+
+bool Annotator::InitializePersonNameEngineFromFileDescriptor(int fd, int offset,
+                                                             int size) {
+  std::unique_ptr<ScopedMmap> mmap(new ScopedMmap(fd, offset, size));
+  return InitializePersonNameEngineFromScopedMmap(*mmap);
 }
 
 namespace {
@@ -633,7 +692,7 @@ int CountDigits(const std::string& str, CodepointSpan selection_indices) {
   const UnicodeText unicode_str = UTF8ToUnicodeText(str, /*do_copy=*/false);
   for (auto it = unicode_str.begin(); it != unicode_str.end(); ++it, ++i) {
     if (i >= selection_indices.first && i < selection_indices.second &&
-        isdigit(*it)) {
+        IsDigit(*it)) {
       ++count;
     }
   }
@@ -858,6 +917,14 @@ CodepointSpan Annotator::SuggestSelection(
     return original_click_indices;
   }
 
+  AnnotatedSpan grammar_suggested_span;
+  if (grammar_annotator_ != nullptr &&
+      grammar_annotator_->SuggestSelection(detected_text_language_tags,
+                                           context_unicode, click_indices,
+                                           &grammar_suggested_span)) {
+    candidates.push_back(grammar_suggested_span);
+  }
+
   // Sort candidates according to their position in the input, so that the next
   // code can assume that any connected component of overlapping spans forms a
   // contiguous block.
@@ -995,6 +1062,12 @@ bool DoSourcesConflict(AnnotationUsecase annotation_usecase,
       // A KNOWLEDGE entity does not conflict with anything.
       if ((source_mask &
            (1 << static_cast<int>(AnnotatedSpan::Source::KNOWLEDGE)))) {
+        return false;
+      }
+
+      // A PERSONNAME entity does not conflict with anything.
+      if ((source_mask &
+           (1 << static_cast<int>(AnnotatedSpan::Source::PERSON_NAME)))) {
         return false;
       }
 
@@ -1462,7 +1535,19 @@ bool Annotator::ModelClassifyText(
     }
   }
 
-  *classification_results = {{top_collection, 1.0, scores[best_score_index]}};
+  *classification_results = {{top_collection, /*arg_score=*/1.0,
+                              /*arg_priority_score=*/scores[best_score_index]}};
+
+  // For some entities, we might want to clamp the priority score, for better
+  // conflict resolution between entities.
+  if (model_->triggering_options() != nullptr &&
+      model_->triggering_options()->collection_to_priority() != nullptr) {
+    if (auto entry =
+            model_->triggering_options()->collection_to_priority()->LookupByKey(
+                top_collection.c_str())) {
+      (*classification_results)[0].priority_score *= entry->value();
+    }
+  }
   return true;
 }
 
@@ -1561,7 +1646,7 @@ bool Annotator::DatetimeClassifyText(
     const ClassificationOptions& options,
     std::vector<ClassificationResult>* classification_results) const {
   if (!datetime_parser_ && !cfg_datetime_parser_) {
-    return false;
+    return true;
   }
 
   const std::string selection_text =
@@ -1569,6 +1654,7 @@ bool Annotator::DatetimeClassifyText(
           .UTF8Substring(selection_indices.first, selection_indices.second);
 
   std::vector<DatetimeParseResultSpan> datetime_spans;
+
   if (cfg_datetime_parser_) {
     if (!(model_->grammar_datetime_model()->enabled_modes() &
           ModeFlag_CLASSIFICATION)) {
@@ -1576,10 +1662,15 @@ bool Annotator::DatetimeClassifyText(
     }
     std::vector<Locale> parsed_locales;
     ParseLocales(options.locales, &parsed_locales);
-    cfg_datetime_parser_->Parse(selection_text, options.reference_time_ms_utc,
-                                options.reference_timezone, parsed_locales,
-                                &datetime_spans);
-  } else if (datetime_parser_) {
+    cfg_datetime_parser_->Parse(
+        selection_text,
+        ToDateAnnotationOptions(
+            model_->grammar_datetime_model()->annotation_options(),
+            options.reference_timezone, options.reference_time_ms_utc),
+        parsed_locales, &datetime_spans);
+  }
+
+  if (datetime_parser_) {
     if (!datetime_parser_->Parse(selection_text, options.reference_time_ms_utc,
                                  options.reference_timezone, options.locales,
                                  ModeFlag_CLASSIFICATION,
@@ -1589,6 +1680,7 @@ bool Annotator::DatetimeClassifyText(
       return false;
     }
   }
+
   for (const DatetimeParseResultSpan& datetime_span : datetime_spans) {
     // Only consider the result valid if the selection and extracted datetime
     // spans exactly match.
@@ -1675,6 +1767,7 @@ std::vector<ClassificationResult> Annotator::ClassifyText(
       person_name_engine_->ClassifyText(context, selection_indices,
                                         &person_name_result)) {
     candidates.push_back({selection_indices, {person_name_result}});
+    candidates.back().source = AnnotatedSpan::Source::PERSON_NAME;
   }
 
   // Try the installed app engine.
@@ -1738,6 +1831,15 @@ std::vector<ClassificationResult> Annotator::ClassifyText(
           UTF8ToUnicodeText(context, /*do_copy=*/false), selection_indices,
           options.user_familiar_language_tags, &translate_annotator_result)) {
     candidates.push_back({selection_indices, {translate_annotator_result}});
+  }
+
+  // Try the grammar model.
+  ClassificationResult grammar_annotator_result;
+  if (grammar_annotator_ && grammar_annotator_->ClassifyText(
+                                detected_text_language_tags,
+                                UTF8ToUnicodeText(context, /*do_copy=*/false),
+                                selection_indices, &grammar_annotator_result)) {
+    candidates.push_back({selection_indices, {grammar_annotator_result}});
   }
 
   // Try the ML model.
@@ -1942,18 +2044,18 @@ void Annotator::AddContactMetadataToKnowledgeClassificationResults(
   }
 }
 
-std::vector<AnnotatedSpan> Annotator::Annotate(
-    const std::string& context, const AnnotationOptions& options) const {
-  std::vector<AnnotatedSpan> candidates;
-
+Status Annotator::AnnotateSingleInput(
+    const std::string& context, const AnnotationOptions& options,
+    std::vector<AnnotatedSpan>* candidates) const {
   if (!(model_->enabled_modes() & ModeFlag_ANNOTATION)) {
-    return {};
+    return Status(StatusCode::UNAVAILABLE, "Model annotation was not enabled.");
   }
 
   const UnicodeText context_unicode =
       UTF8ToUnicodeText(context, /*do_copy=*/false);
   if (!context_unicode.is_valid()) {
-    return {};
+    return Status(StatusCode::INVALID_ARGUMENT,
+                  "Context string isn't valid UTF8.");
   }
 
   std::vector<Locale> detected_text_language_tags;
@@ -1966,7 +2068,9 @@ std::vector<AnnotatedSpan> Annotator::Annotate(
   if (!Locale::IsAnyLocaleSupported(detected_text_language_tags,
                                     model_triggering_locales_,
                                     /*default_value=*/true)) {
-    return {};
+    return Status(
+        StatusCode::UNAVAILABLE,
+        "The detected language tags are not in the supported locales.");
   }
 
   InterpreterManager interpreter_manager(selection_executor_.get(),
@@ -1975,17 +2079,15 @@ std::vector<AnnotatedSpan> Annotator::Annotate(
   // Annotate with the selection model.
   std::vector<Token> tokens;
   if (!ModelAnnotate(context, detected_text_language_tags, &interpreter_manager,
-                     &tokens, &candidates)) {
-    TC3_LOG(ERROR) << "Couldn't run ModelAnnotate.";
-    return {};
+                     &tokens, candidates)) {
+    return Status(StatusCode::INTERNAL, "Couldn't run ModelAnnotate.");
   }
 
   // Annotate with the regular expression models.
   if (!RegexChunk(UTF8ToUnicodeText(context, /*do_copy=*/false),
-                  annotation_regex_patterns_, &candidates,
+                  annotation_regex_patterns_, candidates,
                   options.is_serialized_entity_data_enabled)) {
-    TC3_LOG(ERROR) << "Couldn't run RegexChunk.";
-    return {};
+    return Status(StatusCode::INTERNAL, "Couldn't run RegexChunk.");
   }
 
   // Annotate with the datetime model.
@@ -1996,102 +2098,88 @@ std::vector<AnnotatedSpan> Annotator::Annotate(
                      options.reference_time_ms_utc, options.reference_timezone,
                      options.locales, ModeFlag_ANNOTATION,
                      options.annotation_usecase,
-                     options.is_serialized_entity_data_enabled, &candidates)) {
-    TC3_LOG(ERROR) << "Couldn't run DatetimeChunk.";
-    return {};
+                     options.is_serialized_entity_data_enabled, candidates)) {
+    return Status(StatusCode::INTERNAL, "Couldn't run DatetimeChunk.");
   }
-
-  // Annotate with the knowledge engine into a temporary vector.
-  std::vector<AnnotatedSpan> knowledge_candidates;
-  if (knowledge_engine_ &&
-      !knowledge_engine_->Chunk(context, options.annotation_usecase,
-                                options.location_context,
-                                &knowledge_candidates)) {
-    TC3_LOG(ERROR) << "Couldn't run knowledge engine Chunk.";
-    return {};
-  }
-
-  AddContactMetadataToKnowledgeClassificationResults(&knowledge_candidates);
-
-  // Move the knowledge candidates to the full candidate list, and erase
-  // knowledge_candidates.
-  candidates.insert(candidates.end(),
-                    std::make_move_iterator(knowledge_candidates.begin()),
-                    std::make_move_iterator(knowledge_candidates.end()));
-  knowledge_candidates.clear();
 
   // Annotate with the contact engine.
   if (contact_engine_ &&
-      !contact_engine_->Chunk(context_unicode, tokens, &candidates)) {
-    TC3_LOG(ERROR) << "Couldn't run contact engine Chunk.";
-    return {};
+      !contact_engine_->Chunk(context_unicode, tokens, candidates)) {
+    return Status(StatusCode::INTERNAL, "Couldn't run contact engine Chunk.");
   }
 
   // Annotate with the installed app engine.
   if (installed_app_engine_ &&
-      !installed_app_engine_->Chunk(context_unicode, tokens, &candidates)) {
-    TC3_LOG(ERROR) << "Couldn't run installed app engine Chunk.";
-    return {};
+      !installed_app_engine_->Chunk(context_unicode, tokens, candidates)) {
+    return Status(StatusCode::INTERNAL,
+                  "Couldn't run installed app engine Chunk.");
   }
 
   // Annotate with the number annotator.
   if (number_annotator_ != nullptr &&
       !number_annotator_->FindAll(context_unicode, options.annotation_usecase,
-                                  &candidates)) {
-    TC3_LOG(ERROR) << "Couldn't run number annotator FindAll.";
-    return {};
+                                  candidates)) {
+    return Status(StatusCode::INTERNAL,
+                  "Couldn't run number annotator FindAll.");
   }
 
   // Annotate with the duration annotator.
   if (is_entity_type_enabled(Collections::Duration()) &&
       duration_annotator_ != nullptr &&
       !duration_annotator_->FindAll(context_unicode, tokens,
-                                    options.annotation_usecase, &candidates)) {
-    TC3_LOG(ERROR) << "Couldn't run duration annotator FindAll.";
-    return {};
+                                    options.annotation_usecase, candidates)) {
+    return Status(StatusCode::INTERNAL,
+                  "Couldn't run duration annotator FindAll.");
   }
 
   // Annotate with the person name engine.
   if (is_entity_type_enabled(Collections::PersonName()) &&
       person_name_engine_ &&
-      !person_name_engine_->Chunk(context_unicode, tokens, &candidates)) {
-    TC3_LOG(ERROR) << "Couldn't run person name engine Chunk.";
-    return {};
+      !person_name_engine_->Chunk(context_unicode, tokens, candidates)) {
+    return Status(StatusCode::INTERNAL,
+                  "Couldn't run person name engine Chunk.");
+  }
+
+  // Annotate with the grammar annotators.
+  if (grammar_annotator_ != nullptr &&
+      !grammar_annotator_->Annotate(detected_text_language_tags,
+                                    context_unicode, candidates)) {
+    return Status(StatusCode::INTERNAL, "Couldn't run grammar annotators.");
   }
 
   // Sort candidates according to their position in the input, so that the next
   // code can assume that any connected component of overlapping spans forms a
   // contiguous block.
-  std::sort(candidates.begin(), candidates.end(),
+  std::sort(candidates->begin(), candidates->end(),
             [](const AnnotatedSpan& a, const AnnotatedSpan& b) {
               return a.span.first < b.span.first;
             });
 
   std::vector<int> candidate_indices;
-  if (!ResolveConflicts(candidates, context, tokens,
+  if (!ResolveConflicts(*candidates, context, tokens,
                         detected_text_language_tags, options.annotation_usecase,
                         &interpreter_manager, &candidate_indices)) {
-    TC3_LOG(ERROR) << "Couldn't resolve conflicts.";
-    return {};
+    return Status(StatusCode::INTERNAL, "Couldn't resolve conflicts.");
   }
 
   std::vector<AnnotatedSpan> result;
   result.reserve(candidate_indices.size());
   AnnotatedSpan aggregated_span;
   for (const int i : candidate_indices) {
-    if (candidates[i].span != aggregated_span.span) {
+    if ((*candidates)[i].span != aggregated_span.span) {
       if (!aggregated_span.classification.empty()) {
         result.push_back(std::move(aggregated_span));
       }
       aggregated_span =
-          AnnotatedSpan(candidates[i].span, /*arg_classification=*/{});
+          AnnotatedSpan((*candidates)[i].span, /*arg_classification=*/{});
     }
-    if (candidates[i].classification.empty() ||
-        ClassifiedAsOther(candidates[i].classification) ||
-        FilteredForAnnotation(candidates[i])) {
+    if ((*candidates)[i].classification.empty() ||
+        ClassifiedAsOther((*candidates)[i].classification) ||
+        FilteredForAnnotation((*candidates)[i])) {
       continue;
     }
-    for (ClassificationResult& classification : candidates[i].classification) {
+    for (ClassificationResult& classification :
+         (*candidates)[i].classification) {
       aggregated_span.classification.push_back(std::move(classification));
     }
   }
@@ -2109,8 +2197,80 @@ std::vector<AnnotatedSpan> Annotator::Annotate(
   for (AnnotatedSpan& annotated_span : result) {
     SortClassificationResults(&annotated_span.classification);
   }
+  *candidates = result;
+  return Status::OK;
+}
 
-  return result;
+StatusOr<std::vector<std::vector<AnnotatedSpan>>>
+Annotator::AnnotateStructuredInput(
+    const std::vector<InputFragment>& string_fragments,
+    const AnnotationOptions& options) const {
+  std::vector<std::vector<AnnotatedSpan>> annotation_candidates(
+      string_fragments.size());
+
+  std::vector<std::string> text_to_annotate;
+  text_to_annotate.reserve(string_fragments.size());
+  for (const auto& string_fragment : string_fragments) {
+    text_to_annotate.push_back(string_fragment.text);
+  }
+
+  // KnowledgeEngine is special, because it supports annotation of multiple
+  // fragments at once.
+  if (knowledge_engine_ &&
+      !knowledge_engine_
+           ->ChunkMultipleSpans(text_to_annotate, options.annotation_usecase,
+                                options.location_context,
+                                &annotation_candidates)
+           .ok()) {
+    return Status(StatusCode::INTERNAL, "Couldn't run knowledge engine Chunk.");
+  }
+  // The annotator engines shouldn't change the number of annotation vectors.
+  if (annotation_candidates.size() != text_to_annotate.size()) {
+    TC3_LOG(ERROR) << "Received " << text_to_annotate.size()
+                   << " texts to annotate but generated a different number of  "
+                      "lists of annotations:"
+                   << annotation_candidates.size();
+    return Status(StatusCode::INTERNAL,
+                  "Number of annotation candidates differs from "
+                  "number of texts to annotate.");
+  }
+
+  // Other annotators run on each fragment independently.
+  for (int i = 0; i < text_to_annotate.size(); ++i) {
+    AnnotationOptions annotation_options = options;
+    if (string_fragments[i].datetime_options.has_value()) {
+      DatetimeOptions reference_datetime =
+          string_fragments[i].datetime_options.value();
+      annotation_options.reference_time_ms_utc =
+          reference_datetime.reference_time_ms_utc;
+      annotation_options.reference_timezone =
+          reference_datetime.reference_timezone;
+    }
+
+    AddContactMetadataToKnowledgeClassificationResults(
+        &annotation_candidates[i]);
+
+    Status annotation_status = AnnotateSingleInput(
+        text_to_annotate[i], annotation_options, &annotation_candidates[i]);
+    if (!annotation_status.ok()) {
+      return annotation_status;
+    }
+  }
+  return annotation_candidates;
+}
+
+std::vector<AnnotatedSpan> Annotator::Annotate(
+    const std::string& context, const AnnotationOptions& options) const {
+  std::vector<InputFragment> string_fragments;
+  string_fragments.push_back({.text = context});
+  StatusOr<std::vector<std::vector<AnnotatedSpan>>> annotations =
+      AnnotateStructuredInput(string_fragments, options);
+  if (!annotations.ok()) {
+    TC3_LOG(ERROR) << "Returned error when calling AnnotateStructuredInput: "
+                   << annotations.status().error_message();
+    return {};
+  }
+  return annotations.ValueOrDie()[0];
 }
 
 CodepointSpan Annotator::ComputeSelectionBoundaries(
@@ -2155,7 +2315,8 @@ CodepointSpan Annotator::ComputeSelectionBoundaries(
 }
 
 bool Annotator::HasEntityData(const RegexModel_::Pattern* pattern) const {
-  if (pattern->serialized_entity_data() != nullptr) {
+  if (pattern->serialized_entity_data() != nullptr ||
+      pattern->entity_data() != nullptr) {
     return true;
   }
   if (pattern->capturing_group() != nullptr) {
@@ -2163,7 +2324,8 @@ bool Annotator::HasEntityData(const RegexModel_::Pattern* pattern) const {
       if (group->entity_field_path() != nullptr) {
         return true;
       }
-      if (group->serialized_entity_data() != nullptr) {
+      if (group->serialized_entity_data() != nullptr ||
+          group->entity_data() != nullptr) {
         return true;
       }
     }
@@ -2185,11 +2347,15 @@ bool Annotator::SerializedEntityDataFromRegexMatch(
 
   TC3_CHECK(entity_data != nullptr);
 
-  // Set static entity data.
+  // Set fixed entity data.
   if (pattern->serialized_entity_data() != nullptr) {
     entity_data->MergeFromSerializedFlatbuffer(
         StringPiece(pattern->serialized_entity_data()->c_str(),
                     pattern->serialized_entity_data()->size()));
+  }
+  if (pattern->entity_data() != nullptr) {
+    entity_data->MergeFrom(
+        reinterpret_cast<const flatbuffers::Table*>(pattern->entity_data()));
   }
 
   // Add entity data from rule capturing groups.
@@ -2205,11 +2371,15 @@ bool Annotator::SerializedEntityDataFromRegexMatch(
         continue;
       }
 
-      // Set static entity data from capturing group match.
+      // Set fixed entity data from capturing group match.
       if (group->serialized_entity_data() != nullptr) {
         entity_data->MergeFromSerializedFlatbuffer(
             StringPiece(group->serialized_entity_data()->c_str(),
                         group->serialized_entity_data()->size()));
+      }
+      if (group->entity_data() != nullptr) {
+        entity_data->MergeFrom(reinterpret_cast<const flatbuffers::Table*>(
+            pattern->entity_data()));
       }
 
       // Set entity field from capturing group text.
@@ -2260,13 +2430,20 @@ bool Annotator::ParseAndFillInMoneyAmount(
       LoadAndVerifyMutableFlatbuffer<libtextclassifier3::EntityData>(
           *serialized_entity_data);
   if (data == nullptr) {
+    TC3_LOG(ERROR)
+        << "Data field is null when trying to parse Money Entity Data";
+    return false;
+  }
+  if (data->money->unnormalized_amount.empty()) {
+    TC3_LOG(ERROR) << "Data unnormalized_amount is empty when trying to parse "
+                      "Money Entity Data";
     return false;
   }
 
   UnicodeText amount =
       UTF8ToUnicodeText(data->money->unnormalized_amount, /*do_copy=*/false);
   int separator_back_index = 0;
-  auto it_decimal_separator = amount.end();
+  auto it_decimal_separator = --amount.end();
   for (; it_decimal_separator != amount.begin();
        --it_decimal_separator, ++separator_back_index) {
     if (std::find(money_separators_.begin(), money_separators_.end(),
@@ -2279,14 +2456,16 @@ bool Annotator::ParseAndFillInMoneyAmount(
   // If there are 3 digits after the last separator, we consider that a
   // thousands separator => the number is an int (e.g. 1.234 is considered int).
   // If there is no separator in number, also that number is an int.
-  if (separator_back_index == 4 || it_decimal_separator == amount.begin()) {
+  if (separator_back_index == 3 || it_decimal_separator == amount.begin()) {
     it_decimal_separator = amount.end();
   }
 
   if (!unilib_->ParseInt32(RemoveMoneySeparators(money_separators_, amount,
                                                  it_decimal_separator),
                            &data->money->amount_whole_part)) {
-    TC3_LOG(ERROR) << "Could not parse the money whole part as int32.";
+    TC3_LOG(ERROR) << "Could not parse the money whole part as int32 from the "
+                      "amount: "
+                   << data->money->unnormalized_amount;
     return false;
   }
   if (it_decimal_separator == amount.end()) {
@@ -2295,10 +2474,12 @@ bool Annotator::ParseAndFillInMoneyAmount(
     const int amount_codepoints_size = amount.size_codepoints();
     if (!unilib_->ParseInt32(
             UnicodeText::Substring(
-                amount, amount_codepoints_size - separator_back_index + 1,
+                amount, amount_codepoints_size - separator_back_index,
                 amount_codepoints_size, /*do_copy=*/false),
             &data->money->amount_decimal_part)) {
-      TC3_LOG(ERROR) << "Could not parse the money decimal part as int32.";
+      TC3_LOG(ERROR) << "Could not parse the money decimal part as int32 from "
+                        "the amount: "
+                     << data->money->unnormalized_amount;
       return false;
     }
   }
@@ -2627,18 +2808,21 @@ bool Annotator::DatetimeChunk(const UnicodeText& context_unicode,
     }
     std::vector<Locale> parsed_locales;
     ParseLocales(locales, &parsed_locales);
-    cfg_datetime_parser_->Parse(context_unicode.ToUTF8String(),
-                                reference_time_ms_utc, reference_timezone,
-                                parsed_locales, &datetime_spans);
-  } else if (datetime_parser_) {
+    cfg_datetime_parser_->Parse(
+        context_unicode.ToUTF8String(),
+        ToDateAnnotationOptions(
+            model_->grammar_datetime_model()->annotation_options(),
+            reference_timezone, reference_time_ms_utc),
+        parsed_locales, &datetime_spans);
+  }
+
+  if (datetime_parser_) {
     if (!datetime_parser_->Parse(context_unicode, reference_time_ms_utc,
                                  reference_timezone, locales, mode,
                                  annotation_usecase,
                                  /*anchor_start_end=*/false, &datetime_spans)) {
       return false;
     }
-  } else {
-    return true;
   }
 
   for (const DatetimeParseResultSpan& datetime_span : datetime_spans) {

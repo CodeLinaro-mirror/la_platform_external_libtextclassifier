@@ -35,6 +35,25 @@ std::vector<std::vector<Locale>> ParseRulesLocales(const RulesSet* rules) {
   return locales;
 }
 
+std::vector<const grammar::RulesSet_::Rules*> SelectLocaleMatchingShards(
+    const RulesSet* rules,
+    const std::vector<std::vector<Locale>>& shard_locales,
+    const std::vector<Locale>& locales) {
+  std::vector<const grammar::RulesSet_::Rules*> shards;
+  if (rules->rules() == nullptr) {
+    return shards;
+  }
+  for (int i = 0; i < shard_locales.size(); i++) {
+    if (shard_locales[i].empty() ||
+        Locale::IsAnyLocaleSupported(locales,
+                                     /*supported_locales=*/shard_locales[i],
+                                     /*default_value=*/false)) {
+      shards.push_back(rules->rules()->Get(i));
+    }
+  }
+  return shards;
+}
+
 std::vector<RuleMatch> DeduplicateMatches(
     const std::vector<RuleMatch>& matches) {
   std::vector<RuleMatch> sorted_candidates = matches;
@@ -99,33 +118,6 @@ bool VerifyAssertions(const Match* match) {
     return result;
   });
   return result;
-}
-
-std::unordered_map<uint16, const CapturingMatch*> GatherCapturingMatches(
-    const Match* match) {
-  // Gather active capturing matches.
-  std::unordered_map<uint16, const CapturingMatch*> capturing_matches;
-  grammar::Traverse(match, [&capturing_matches](const grammar::Match* node) {
-    switch (node->type) {
-      case Match::kCapturingMatch: {
-        const CapturingMatch* capturing_match =
-            static_cast<const CapturingMatch*>(node);
-        capturing_matches[capturing_match->id] = capturing_match;
-        return true;
-      }
-
-      // Don't traverse assertion nodes.
-      case Match::kAssertionMatch: {
-        return false;
-      }
-
-      default: {
-        // Expand node.
-        return true;
-      }
-    }
-  });
-  return capturing_matches;
 }
 
 }  // namespace libtextclassifier3::grammar

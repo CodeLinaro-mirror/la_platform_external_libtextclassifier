@@ -59,22 +59,27 @@ struct DateAnnotationOptions {
   //     instance: "Monday" and "6pm".
   bool enable_date_range;
 
-  // If enabled, expand a date series. Must have date_range enabled to be used.
-  // The date range cannot exceed 30 days.
-  //   input: April 4-6, 6:30pm
-  //     If the flag is true, the extracted annotation will contaly 3 instance
-  //     which are April 4 at 6:30pm, April 5 at 6:30pm and April 6 at 6:30pm
-  //     all have the same begin and end annotation
-  //     If the flag is false, the extracted annotation contains one time range
-  //     instance and one date instance
-  bool expand_date_series;
-
   // Timezone in which the input text was written
   std::string reference_timezone;
   // Localization params.
   // The format of the locale lists should be "<lang_code-<county_code>"
   // comma-separated list of two-character language/country pairs.
   std::string locales;
+
+  // If enabled, the annotation/rule_match priority score is used to set the and
+  // priority score of the annotation.
+  // In case of false the annotation priority score are set from
+  // GrammarDatetimeModel's priority_score
+  bool use_rule_priority_score;
+
+  // If enabled, annotator will try to resolve the ambiguity by generating
+  // possible alternative interpretations of the input text
+  // e.g. '9:45' will be resolved to '9:45 AM' and '9:45 PM'.
+  bool generate_alternative_interpretations_when_ambiguous;
+
+  // List the ignored span in the date string e.g. 12 March @12PM, here '@'
+  // can be ignored tokens.
+  std::vector<std::string> ignored_spans;
 
   // Default Constructor
   DateAnnotationOptions()
@@ -83,7 +88,8 @@ struct DateAnnotationOptions {
         include_preposition(false),
         base_timestamp_millis(0),
         enable_date_range(false),
-        expand_date_series(false) {}
+        use_rule_priority_score(false),
+        generate_alternative_interpretations_when_ambiguous(false) {}
 };
 
 }  // namespace libtextclassifier3
