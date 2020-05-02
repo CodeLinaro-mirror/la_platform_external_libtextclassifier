@@ -234,7 +234,7 @@ bool NormalizeDate(DateMatch* date) {
 
 // Copies the field from one DateMatch to another whose field is null. for
 // example: if the from is "May 1, 8pm", and the to is "9pm", "May 1" will be
-// copied to "to". Now we only copy fields for date range requirement.
+// copied to "to". Now we only copy fields for date range requirement.fv
 void CopyFieldsForDateMatch(const DateMatch& from, DateMatch* to) {
   if (from.time_span_match != nullptr && to->time_span_match == nullptr) {
     to->time_span_match = from.time_span_match;
@@ -511,7 +511,7 @@ bool IsBlacklistedDate(const UniLib& unilib,
 // Checks if two date matches are adjacent and mergeable.
 bool AreDateMatchesAdjacentAndMergeable(
     const UniLib& unilib, const std::vector<UnicodeText::const_iterator>& text,
-    const std::vector<std::string>& ignored_tokens, const DateMatch& prev,
+    const std::vector<std::string>& ignored_spans, const DateMatch& prev,
     const DateMatch& next) {
   // Check the context between the two matches.
   if (next.begin <= prev.end) {
@@ -531,8 +531,8 @@ bool AreDateMatchesAdjacentAndMergeable(
   }
   const std::string span_text = span.ToUTF8String();
   bool matched = false;
-  for (const std::string& ignored_token : ignored_tokens) {
-    if (span_text == ignored_token) {
+  for (const std::string& ignored_span : ignored_spans) {
+    if (span_text == ignored_span) {
       matched = true;
       break;
     }
@@ -548,7 +548,7 @@ bool AreDateMatchesAdjacentAndMergeable(
 // be merged
 void MergeDateRangeAndDate(const UniLib& unilib,
                            const std::vector<UnicodeText::const_iterator>& text,
-                           const std::vector<std::string>& ignored_tokens,
+                           const std::vector<std::string>& ignored_spans,
                            const std::vector<DateMatch>& dates,
                            std::vector<DateRangeMatch>* date_ranges) {
   // For each range, check the date before or after the it to see if they could
@@ -569,7 +569,7 @@ void MergeDateRangeAndDate(const UniLib& unilib,
       // be merged with the date.
       if (date_range->end <= date.begin) {
         DateMatch merged_date = date;
-        if (AreDateMatchesAdjacentAndMergeable(unilib, text, ignored_tokens,
+        if (AreDateMatchesAdjacentAndMergeable(unilib, text, ignored_spans,
                                                date_range->to, date)) {
           MergeDateMatch(date_range->to, &merged_date, /*update_span=*/true);
           date_range->to = merged_date;
@@ -584,7 +584,7 @@ void MergeDateRangeAndDate(const UniLib& unilib,
           if (next_date < dates.size()) {
             DateMatch next_match = dates[next_date];
             if (AreDateMatchesAdjacentAndMergeable(
-                    unilib, text, ignored_tokens, date_range->to, next_match)) {
+                    unilib, text, ignored_spans, date_range->to, next_match)) {
               MergeDateMatch(date_range->to, &next_match, /*update_span=*/true);
               date_range->to = next_match;
               date_range->end = date_range->to.end;
@@ -612,7 +612,7 @@ void MergeDateRangeAndDate(const UniLib& unilib,
           merged_date.end = date.year_match->match_offset;
         }
         // Check and merge the range and the date before the range.
-        if (AreDateMatchesAdjacentAndMergeable(unilib, text, ignored_tokens,
+        if (AreDateMatchesAdjacentAndMergeable(unilib, text, ignored_spans,
                                                merged_date, date_range->from)) {
           MergeDateMatch(merged_date, &date_range->from, /*update_span=*/true);
           date_range->begin = date_range->from.begin;
@@ -623,7 +623,7 @@ void MergeDateRangeAndDate(const UniLib& unilib,
             DateMatch prev_match = dates[next_date - 1];
             if (prev_match.end <= date_range->from.begin) {
               if (AreDateMatchesAdjacentAndMergeable(unilib, text,
-                                                     ignored_tokens, prev_match,
+                                                     ignored_spans, prev_match,
                                                      date_range->from)) {
                 MergeDateMatch(prev_match, &date_range->from,
                                /*update_span=*/true);
@@ -682,7 +682,7 @@ void FillDateInstances(const UniLib& unilib,
   int i = 0;
   for (int j = 1; j < date_matches->size(); j++) {
     if (options.merge_adjacent_components &&
-        AreDateMatchesAdjacentAndMergeable(unilib, text, options.ignored_tokens,
+        AreDateMatchesAdjacentAndMergeable(unilib, text, options.ignored_spans,
                                            date_matches->at(i),
                                            date_matches->at(j))) {
       MergeDateMatch(date_matches->at(i), &date_matches->at(j), true);
@@ -743,101 +743,6 @@ bool IsDateRangeTooLong(DateRangeMatch date_range_match) {
   return number_of_days > kMaximumExpansion;
 }
 
-// Expands a date range and merges it with a time.
-// e.g. April 4-6, 2:00pm will be expanded into April 4 at 2pm, April 5 at 2pm
-// and April 6 at 2:00pm
-//  - Only supports a range of days with a time
-//  - Does not expand a date range without time
-void ExpandDateRangeAndMergeWithTime(
-    const UniLib& unilib, const std::vector<UnicodeText::const_iterator>& text,
-    const std::vector<std::string>& ignored_tokens,
-    std::vector<DateMatch>* times, std::vector<DateRangeMatch>* date_ranges) {
-  auto next_time = times->begin();
-  auto next_range = date_ranges->begin();
-  while (next_range != date_ranges->end() && next_time != times->end()) {
-    const DateRangeMatch& range = *next_range;
-    if (range.from.HasHour() || !IsPrecedent(range.from, range.to)) {
-      ++next_range;
-      continue;
-    }
-
-    while (next_time != times->end()) {
-      const DateMatch& time = *next_time;
-      if (!time.IsStandaloneTime()) {
-        ++next_time;
-        continue;
-      }
-
-      // The range is before the time
-      if (range.end <= time.begin) {
-        if (AreDateMatchesAdjacentAndMergeable(unilib, text, ignored_tokens,
-                                               range.to, time) &&
-            !IsDateRangeTooLong(range)) {
-          std::vector<DateMatch> expanded_dates;
-          ExpandDateRange(range, &expanded_dates);
-
-          // Merge the expaneded date and with time
-          std::vector<DateMatch> merged_times;
-          for (const auto& expanded_date : expanded_dates) {
-            DateMatch merged_time = time;
-            MergeDateMatch(expanded_date, &merged_time, true);
-            merged_times.push_back(merged_time);
-          }
-          // Insert the expanded time before next_time and move next_time point
-          // to previous time.
-          next_time = times->insert(next_time, merged_times.begin(),
-                                    merged_times.end());
-          next_time += merged_times.size();
-
-          // Remove merged time. now next_time point to the time after the
-          // merged time.
-          next_time = times->erase(next_time);
-          // Remove merged range, now next_range point to the range after the
-          // merged range.
-          next_range = date_ranges->erase(next_range);
-        } else {
-          // range is behind time, check next range.
-          ++next_range;
-        }
-        break;
-      } else if (range.end > time.end && range.begin > time.begin) {
-        // The range is after the time
-        if (AreDateMatchesAdjacentAndMergeable(unilib, text, ignored_tokens,
-                                               time, range.from) &&
-            !IsDateRangeTooLong(range)) {
-          std::vector<DateMatch> expanded_dates;
-          ExpandDateRange(range, &expanded_dates);
-
-          // Merge the expaneded dates with time
-          for (auto& expanded_date : expanded_dates) {
-            MergeDateMatch(time, &expanded_date, true);
-          }
-          // Insert expanded time before next_time and move next_time point to
-          // previous time.
-          next_time = times->insert(next_time, expanded_dates.begin(),
-                                    expanded_dates.end());
-          next_time += expanded_dates.size();
-
-          // Remove merged time. Now next_time point to the time after the
-          // merged time.
-          next_time = times->erase(next_time);
-          // Remove merged range. Now next_range point to the range after the
-          // merged range.
-          next_range = date_ranges->erase(next_range);
-          break;
-        } else {
-          // Since the range is after the time, we need to check the next time
-          // first
-          ++next_time;
-        }
-      } else {
-        // Range fully overlaps with time In this case, we move to the next time
-        ++next_time;
-      }
-    }
-  }
-}
-
 // Fills `DateTimes` proto from matched `DateMatch` and `DateRangeMatch`
 // instances.
 std::vector<Annotation> GetOutputAsAnnotationList(
@@ -874,28 +779,15 @@ std::vector<Annotation> GetOutputAsAnnotationList(
     }
 
     if (!date_matches.empty()) {
-      MergeDateRangeAndDate(unilib, text, options.ignored_tokens, date_matches,
+      MergeDateRangeAndDate(unilib, text, options.ignored_spans, date_matches,
                             &date_range_matches);
       RemoveOverlappedDateByRange(date_range_matches, &date_matches);
-
-      if (options.expand_date_series) {
-        ExpandDateRangeAndMergeWithTime(unilib, text, options.ignored_tokens,
-                                        &date_matches, &date_range_matches);
-      }
     }
     FillDateRangeInstances(date_range_matches, &date_annotations);
   }
 
   if (!date_matches.empty()) {
     FillDateInstances(unilib, text, options, &date_matches, &date_annotations);
-
-    int64 timestamp_ms = options.base_timestamp_millis;
-    if (timestamp_ms > 0) {
-      // The timestamp in options is milliseconds, the time_t is seconds from
-      // 00:00 Jan 1 1970 UTC.
-      time_t base_timestamp = timestamp_ms / 1000;
-      NormalizeDateTimes(base_timestamp, &date_annotations);
-    }
   }
   return date_annotations;
 }
