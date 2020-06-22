@@ -31,18 +31,18 @@ import com.android.textclassifier.ModelFileManager.ModelFile;
 import com.android.textclassifier.common.base.TcLog;
 import com.android.textclassifier.common.intent.LabeledIntent;
 import com.android.textclassifier.common.intent.TemplateIntentFactory;
-import com.android.textclassifier.common.statsd.ResultIdUtils;
+import com.android.textclassifier.common.logging.ResultIdUtils;
 import com.google.android.textclassifier.ActionsSuggestionsModel;
 import com.google.android.textclassifier.RemoteActionTemplate;
 import com.google.common.base.Equivalence;
 import com.google.common.base.Equivalence.Wrapper;
+import com.google.common.base.Optional;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import javax.annotation.Nullable;
@@ -107,21 +107,16 @@ final class ActionsSuggestionsHelper {
   public static String createResultId(
       Context context,
       List<ConversationActions.Message> messages,
-      ModelFile actionsModel,
-      Optional<ModelFile> annotatorModel) {
+      Optional<ModelFile> actionsModel,
+      Optional<ModelFile> annotatorModel,
+      Optional<ModelFile> langIdModel) {
     int hash =
         Objects.hash(
             messages.stream().mapToInt(ActionsSuggestionsHelper::hashMessage),
             context.getPackageName(),
             System.currentTimeMillis());
-    List<ResultIdUtils.ModelInfo> modelInfos = new ArrayList<>();
-    modelInfos.add(createModelInfo(actionsModel));
-    annotatorModel.ifPresent(model -> modelInfos.add(createModelInfo(model)));
-    return ResultIdUtils.createId(modelInfos, hash);
-  }
-
-  private static ResultIdUtils.ModelInfo createModelInfo(ModelFile modelFile) {
-    return new ResultIdUtils.ModelInfo(modelFile.getVersion(), modelFile.getSupportedLocales());
+    return ResultIdUtils.createId(
+        hash, ModelFile.toModelInfos(actionsModel, annotatorModel, langIdModel));
   }
 
   /** Generated labeled intent from an action suggestion and return the resolved result. */

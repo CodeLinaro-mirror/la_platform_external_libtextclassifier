@@ -20,6 +20,7 @@
 
 #include "utils/grammar/utils/ir.h"
 #include "utils/strings/append.h"
+#include "utils/strings/stringpiece.h"
 
 namespace libtextclassifier3::grammar {
 namespace {
@@ -64,17 +65,35 @@ bool IsRhsAssigned(const Rules::Rule& rule,
       return false;
     }
   }
+
+  // Check that all parts of an exclusion are defined.
+  if (rule.callback == static_cast<CallbackId>(DefaultCallback::kExclusion)) {
+    if (GetAssignedIdForNonterminal(rule.callback_param, nonterminals) ==
+        kUnassignedNonterm) {
+      return false;
+    }
+  }
+
   return true;
 }
 
 // Lowers a single high-level rule down into the intermediate representation.
 void LowerRule(const int lhs_index, const Rules::Rule& rule,
                std::unordered_map<int, Nonterm>* nonterminals, Ir* ir) {
+  const CallbackId callback = rule.callback;
+  int64 callback_param = rule.callback_param;
+
+  // Resolve id of excluded nonterminal in exclusion rules.
+  if (callback == static_cast<CallbackId>(DefaultCallback::kExclusion)) {
+    callback_param = GetAssignedIdForNonterminal(callback_param, *nonterminals);
+    TC3_CHECK_NE(callback_param, kUnassignedNonterm);
+  }
+
   // Special case for terminal rules.
   if (rule.rhs.size() == 1 && rule.rhs.front().is_terminal) {
     (*nonterminals)[lhs_index] =
         ir->Add(Ir::Lhs{GetAssignedIdForNonterminal(lhs_index, *nonterminals),
-                        /*callback=*/{rule.callback, rule.callback_param},
+                        /*callback=*/{callback, callback_param},
                         /*preconditions=*/{rule.max_whitespace_gap}},
                 rule.rhs.front().terminal, rule.case_sensitive, rule.shard);
     return;
@@ -96,11 +115,10 @@ void LowerRule(const int lhs_index, const Rules::Rule& rule,
   }
   (*nonterminals)[lhs_index] =
       ir->Add(Ir::Lhs{GetAssignedIdForNonterminal(lhs_index, *nonterminals),
-                      /*callback=*/{rule.callback, rule.callback_param},
+                      /*callback=*/{callback, callback_param},
                       /*preconditions=*/{rule.max_whitespace_gap}},
               rhs_nonterms, rule.shard);
 }
-
 // Check whether this component is a non-terminal.
 bool IsNonterminal(StringPiece rhs_component) {
   return rhs_component[0] == '<' &&
@@ -119,16 +137,59 @@ void ValidateTerminal(StringPiece rhs_component) {
 
 }  // namespace
 
-int Rules::AddNonterminal(StringPiece nonterminal_name) {
-  const std::string key = nonterminal_name.ToString();
+int Rules::AddNonterminal(const std::string& nonterminal_name) {
+  std::string key = nonterminal_name;
+  auto alias_it = nonterminal_alias_.find(key);
+  if (alias_it != nonterminal_alias_.end()) {
+    key = alias_it->second;
+  }
   auto it = nonterminal_names_.find(key);
   if (it != nonterminal_names_.end()) {
     return it->second;
   }
   const int index = nonterminals_.size();
-  nonterminals_.push_back(NontermInfo{nonterminal_name.ToString()});
+  nonterminals_.push_back(NontermInfo{key});
   nonterminal_names_.insert(it, {key, index});
   return index;
+}
+
+int Rules::AddNewNonterminal() {
+  const int index = nonterminals_.size();
+  nonterminals_.push_back(NontermInfo{});
+  return index;
+}
+
+void Rules::AddAlias(const std::string& nonterminal_name,
+                     const std::string& alias) {
+  TC3_CHECK_EQ(nonterminal_alias_.insert_or_assign(alias, nonterminal_name)
+                   .first->second,
+               nonterminal_name)
+      << "Cannot redefine alias: " << alias;
+}
+
+// Defines a nonterminal for an externally provided annotation.
+int Rules::AddAnnotation(const std::string& annotation_name) {
+  auto [it, inserted] =
+      annotation_nonterminals_.insert({annotation_name, nonterminals_.size()});
+  if (inserted) {
+    nonterminals_.push_back(NontermInfo{});
+  }
+  return it->second;
+}
+
+void Rules::BindAnnotation(const std::string& nonterminal_name,
+                           const std::string& annotation_name) {
+  auto [_, inserted] = annotation_nonterminals_.insert(
+      {annotation_name, AddNonterminal(nonterminal_name)});
+  TC3_CHECK(inserted);
+}
+
+bool Rules::IsNonterminalOfName(const RhsElement& element,
+                                const std::string& nonterminal) const {
+  if (element.is_terminal) {
+    return false;
+  }
+  return (nonterminals_[element.nonterminal].name == nonterminal);
 }
 
 // Note: For k optional components this creates 2^k rules, but it would be
@@ -176,41 +237,155 @@ void Rules::ExpandOptionals(
                   optional_element_indices_end, omit_these);
 }
 
-void Rules::Add(StringPiece lhs, const std::vector<std::string>& rhs,
+std::vector<Rules::RhsElement> Rules::ResolveAnchors(
+    const std::vector<RhsElement>& rhs) const {
+  if (rhs.size() <= 2) {
+    return rhs;
+  }
+  auto begin = rhs.begin();
+  auto end = rhs.end();
+  if (IsNonterminalOfName(rhs.front(), kStartNonterm) &&
+      IsNonterminalOfName(rhs[1], kFiller)) {
+    // Skip start anchor and filler.
+    begin += 2;
+  }
+  if (IsNonterminalOfName(rhs.back(), kEndNonterm) &&
+      IsNonterminalOfName(rhs[rhs.size() - 2], kFiller)) {
+    // Skip filler and end anchor.
+    end -= 2;
+  }
+  return std::vector<Rules::RhsElement>(begin, end);
+}
+
+std::vector<Rules::RhsElement> Rules::ResolveFillers(
+    const std::vector<RhsElement>& rhs) {
+  std::vector<RhsElement> result;
+  for (int i = 0; i < rhs.size();) {
+    if (i == rhs.size() - 1 || IsNonterminalOfName(rhs[i], kFiller) ||
+        rhs[i].is_optional || !IsNonterminalOfName(rhs[i + 1], kFiller)) {
+      result.push_back(rhs[i]);
+      i++;
+      continue;
+    }
+
+    // We have the case:
+    // <a> <filler>
+    // rewrite as:
+    // <a_with_tokens> ::= <a>
+    // <a_with_tokens> ::= <a_with_tokens> <token>
+    const int with_tokens_nonterminal = AddNewNonterminal();
+    const RhsElement token(AddNonterminal(kTokenNonterm),
+                           /*is_optional=*/false);
+    if (rhs[i + 1].is_optional) {
+      // <a_with_tokens> ::= <a>
+      Add(with_tokens_nonterminal, {rhs[i]});
+    } else {
+      // <a_with_tokens> ::= <a> <token>
+      Add(with_tokens_nonterminal, {rhs[i], token});
+    }
+    // <a_with_tokens> ::= <a_with_tokens> <token>
+    const RhsElement with_tokens(with_tokens_nonterminal,
+                                 /*is_optional=*/false);
+    Add(with_tokens_nonterminal, {with_tokens, token});
+    result.push_back(with_tokens);
+    i += 2;
+  }
+  return result;
+}
+
+std::vector<Rules::RhsElement> Rules::OptimizeRhs(
+    const std::vector<RhsElement>& rhs) {
+  return ResolveFillers(ResolveAnchors(rhs));
+}
+
+void Rules::Add(const int lhs, const std::vector<RhsElement>& rhs,
+                const CallbackId callback, const int64 callback_param,
+                const int8 max_whitespace_gap, const bool case_sensitive,
+                const int shard) {
+  // Resolve anchors and fillers.
+  const std::vector optimized_rhs = OptimizeRhs(rhs);
+
+  std::vector<int> optional_element_indices;
+  TC3_CHECK_LT(optional_element_indices.size(), optimized_rhs.size())
+      << "Rhs must contain at least one non-optional element.";
+  for (int i = 0; i < optimized_rhs.size(); i++) {
+    if (optimized_rhs[i].is_optional) {
+      optional_element_indices.push_back(i);
+    }
+  }
+  std::vector<bool> omit_these(optimized_rhs.size(), false);
+  ExpandOptionals(lhs, optimized_rhs, callback, callback_param,
+                  max_whitespace_gap, case_sensitive, shard,
+                  optional_element_indices.begin(),
+                  optional_element_indices.end(), &omit_these);
+}
+
+void Rules::Add(const std::string& lhs, const std::vector<std::string>& rhs,
                 const CallbackId callback, const int64 callback_param,
                 const int8 max_whitespace_gap, const bool case_sensitive,
                 const int shard) {
   TC3_CHECK(!rhs.empty()) << "Rhs cannot be empty (Lhs=" << lhs << ")";
-  TC3_CHECK(!IsPredefinedNonterminal(lhs.ToString()));
-
+  TC3_CHECK(!IsPredefinedNonterminal(lhs));
   std::vector<RhsElement> rhs_elements;
-  std::vector<int> optional_element_indices;
+  rhs_elements.reserve(rhs.size());
   for (StringPiece rhs_component : rhs) {
     // Check whether this component is optional.
+    bool is_optional = false;
     if (rhs_component[rhs_component.size() - 1] == '?') {
-      optional_element_indices.push_back(rhs_elements.size());
       rhs_component.RemoveSuffix(1);
+      is_optional = true;
     }
-
     // Check whether this component is a non-terminal.
     if (IsNonterminal(rhs_component)) {
-      rhs_elements.push_back(RhsElement(AddNonterminal(rhs_component)));
+      rhs_elements.push_back(
+          RhsElement(AddNonterminal(rhs_component.ToString()), is_optional));
     } else {
       // A terminal.
       // Sanity check for common typos -- '<' or '>' in a terminal.
       ValidateTerminal(rhs_component);
-      rhs_elements.push_back(RhsElement(rhs_component.ToString()));
+      rhs_elements.push_back(RhsElement(rhs_component.ToString(), is_optional));
     }
   }
+  Add(AddNonterminal(lhs), rhs_elements, callback, callback_param,
+      max_whitespace_gap, case_sensitive, shard);
+}
 
-  TC3_CHECK_LT(optional_element_indices.size(), rhs_elements.size())
-      << "Rhs must contain at least one non-optional element.";
+void Rules::AddWithExclusion(const std::string& lhs,
+                             const std::vector<std::string>& rhs,
+                             const std::string& excluded_nonterminal,
+                             const int8 max_whitespace_gap,
+                             const bool case_sensitive, const int shard) {
+  Add(lhs, rhs,
+      /*callback=*/static_cast<CallbackId>(DefaultCallback::kExclusion),
+      /*callback_param=*/AddNonterminal(excluded_nonterminal),
+      max_whitespace_gap, case_sensitive, shard);
+}
 
-  std::vector<bool> omit_these(rhs_elements.size(), false);
-  ExpandOptionals(AddNonterminal(lhs), rhs_elements, callback, callback_param,
-                  max_whitespace_gap, case_sensitive, shard,
-                  optional_element_indices.begin(),
-                  optional_element_indices.end(), &omit_these);
+void Rules::AddAssertion(const std::string& lhs,
+                         const std::vector<std::string>& rhs,
+                         const bool negative, const int8 max_whitespace_gap,
+                         const bool case_sensitive, const int shard) {
+  Add(lhs, rhs,
+      /*callback=*/static_cast<CallbackId>(DefaultCallback::kAssertion),
+      /*callback_param=*/negative, max_whitespace_gap, case_sensitive, shard);
+}
+
+void Rules::AddValueMapping(const std::string& lhs,
+                            const std::vector<std::string>& rhs,
+                            const int64 value, const int8 max_whitespace_gap,
+                            const bool case_sensitive, const int shard) {
+  Add(lhs, rhs,
+      /*callback=*/static_cast<CallbackId>(DefaultCallback::kMapping),
+      /*callback_param=*/value, max_whitespace_gap, case_sensitive, shard);
+}
+
+void Rules::AddRegex(const std::string& lhs, const std::string& regex_pattern) {
+  AddRegex(AddNonterminal(lhs), regex_pattern);
+}
+
+void Rules::AddRegex(int lhs, const std::string& regex_pattern) {
+  nonterminals_[lhs].regex_rules.push_back(regex_rules_.size());
+  regex_rules_.push_back(regex_pattern);
 }
 
 Ir Rules::Finalize(const std::set<std::string>& predefined_nonterminals) const {
@@ -221,7 +396,7 @@ Ir Rules::Finalize(const std::set<std::string>& predefined_nonterminals) const {
   std::set<std::pair<int, int>> scheduled_rules;
 
   // Define all used predefined nonterminals.
-  for (const auto it : nonterminal_names_) {
+  for (const auto& it : nonterminal_names_) {
     if (IsPredefinedNonterminal(it.first) ||
         predefined_nonterminals.find(it.first) !=
             predefined_nonterminals.end()) {
@@ -233,7 +408,9 @@ Ir Rules::Finalize(const std::set<std::string>& predefined_nonterminals) const {
   // multiple rules or that have a filter callback on some rule.
   for (int i = 0; i < nonterminals_.size(); i++) {
     const NontermInfo& nonterminal = nonterminals_[i];
-    bool unmergeable = (nonterminal.rules.size() > 1);
+    bool unmergeable =
+        (nonterminal.from_annotation || nonterminal.rules.size() > 1 ||
+         !nonterminal.regex_rules.empty());
     for (const int rule_index : nonterminal.rules) {
       const Rule& rule = rules_[rule_index];
 
@@ -245,12 +422,23 @@ Ir Rules::Finalize(const std::set<std::string>& predefined_nonterminals) const {
         unmergeable = true;
       }
     }
+
     if (unmergeable) {
       // Define unique nonterminal id.
       nonterminal_ids[i] = rules.AddUnshareableNonterminal(nonterminal.name);
     } else {
       nonterminal_ids[i] = rules.AddNonterminal(nonterminal.name);
     }
+
+    // Define regex rules.
+    for (const int regex_rule : nonterminal.regex_rules) {
+      rules.AddRegex(nonterminal_ids[i], regex_rules_[regex_rule]);
+    }
+  }
+
+  // Define annotations.
+  for (const auto& [annotation, nonterminal] : annotation_nonterminals_) {
+    rules.AddAnnotation(nonterminal_ids[nonterminal], annotation);
   }
 
   // Now, keep adding eligible rules (rules whose rhs is completely assigned)

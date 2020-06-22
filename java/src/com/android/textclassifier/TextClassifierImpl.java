@@ -42,11 +42,13 @@ import android.view.textclassifier.TextSelection;
 import androidx.annotation.GuardedBy;
 import androidx.annotation.WorkerThread;
 import androidx.core.util.Pair;
+import com.android.textclassifier.ModelFileManager.ModelFile;
 import com.android.textclassifier.common.base.TcLog;
 import com.android.textclassifier.common.intent.LabeledIntent;
 import com.android.textclassifier.common.intent.TemplateIntentFactory;
+import com.android.textclassifier.common.logging.ResultIdUtils;
+import com.android.textclassifier.common.logging.ResultIdUtils.ModelInfo;
 import com.android.textclassifier.common.statsd.GenerateLinksLogger;
-import com.android.textclassifier.common.statsd.ResultIdUtils;
 import com.android.textclassifier.common.statsd.SelectionEventConverter;
 import com.android.textclassifier.common.statsd.TextClassificationSessionIdConverter;
 import com.android.textclassifier.common.statsd.TextClassifierEventConverter;
@@ -55,7 +57,9 @@ import com.android.textclassifier.utils.IndentingPrintWriter;
 import com.google.android.textclassifier.ActionsSuggestionsModel;
 import com.google.android.textclassifier.AnnotatorModel;
 import com.google.android.textclassifier.LangIdModel;
+import com.google.common.base.Optional;
 import com.google.common.base.Preconditions;
+import com.google.common.collect.FluentIterable;
 import com.google.common.collect.ImmutableList;
 import java.io.File;
 import java.io.FileNotFoundException;
@@ -67,7 +71,6 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import javax.annotation.Nullable;
 
 /**
@@ -216,9 +219,9 @@ final class TextClassifierImpl {
           for (int i = 0; i < size; i++) {
             tsBuilder.setEntityType(results[i].getCollection(), results[i].getScore());
           }
-          return tsBuilder
-              .setId(createId(string, request.getStartIndex(), request.getEndIndex()))
-              .build();
+          final String resultId =
+              createAnnotatorId(string, request.getStartIndex(), request.getEndIndex());
+          return tsBuilder.setId(resultId).build();
         } else {
           // We can not trust the result. Log the issue and ignore the result.
           TcLog.d(TAG, "Got bad indices for input text. Ignoring result.");
@@ -335,8 +338,20 @@ final class TextClassifierImpl {
           request.getCallingPackageName() == null
               ? context.getPackageName() // local (in process) TC.
               : request.getCallingPackageName();
+      Optional<ModelInfo> annotatorModelInfo;
+      Optional<ModelInfo> langIdModelInfo;
+      synchronized (lock) {
+        annotatorModelInfo =
+            Optional.fromNullable(annotatorModelInUse).transform(ModelFile::toModelInfo);
+        langIdModelInfo = Optional.fromNullable(langIdModelInUse).transform(ModelFile::toModelInfo);
+      }
       generateLinksLogger.logGenerateLinks(
-          request.getText(), links, callingPackageName, endTimeMs - startTimeMs);
+          request.getText(),
+          links,
+          callingPackageName,
+          endTimeMs - startTimeMs,
+          annotatorModelInfo,
+          langIdModelInfo);
       return links;
     } catch (Throwable t) {
       // Avoid throwing from this method. Log the error.
@@ -482,8 +497,9 @@ final class TextClassifierImpl {
           ActionsSuggestionsHelper.createResultId(
               context,
               request.getConversation(),
-              actionModelInUse,
-              Optional.ofNullable(annotatorModelInUse));
+              Optional.fromNullable(actionModelInUse),
+              Optional.fromNullable(annotatorModelInUse),
+              Optional.fromNullable(langIdModelInUse));
       return new ConversationActions(conversationActions, resultId);
     }
   }
@@ -533,7 +549,7 @@ final class TextClassifierImpl {
     synchronized (lock) {
       final ModelFileManager.ModelFile bestModel = langIdModelFileManager.findBestModelFile(null);
       if (bestModel == null) {
-        return Optional.empty();
+        return Optional.absent();
       }
       if (langIdImpl == null || !Objects.equals(langIdModelInUse, bestModel)) {
         TcLog.d(TAG, "Loading " + bestModel);
@@ -544,7 +560,7 @@ final class TextClassifierImpl {
                   new File(bestModel.getPath()), ParcelFileDescriptor.MODE_READ_ONLY);
         } catch (FileNotFoundException e) {
           TcLog.e(TAG, "Failed to open the LangID model file", e);
-          return Optional.empty();
+          return Optional.absent();
         }
         try {
           if (pfd != null) {
@@ -588,15 +604,15 @@ final class TextClassifierImpl {
     }
   }
 
-  private String createId(String text, int start, int end) {
+  private String createAnnotatorId(String text, int start, int end) {
     synchronized (lock) {
       return ResultIdUtils.createId(
           context,
           text,
           start,
           end,
-          annotatorModelInUse.getVersion(),
-          annotatorModelInUse.getSupportedLocales());
+          ModelFile.toModelInfos(
+              Optional.fromNullable(annotatorModelInUse), Optional.fromNullable(langIdModelInUse)));
     }
   }
 
@@ -656,13 +672,13 @@ final class TextClassifierImpl {
       actionIntents.add(intent);
     }
     Bundle extras = new Bundle();
-    langId.ifPresent(
-        model -> {
-          maybeCreateExtrasForTranslate(actionIntents, model)
-              .ifPresent(
-                  foreignLanguageExtra ->
-                      ExtrasUtils.putForeignLanguageExtra(extras, foreignLanguageExtra));
-        });
+    Optional<Bundle> foreignLanguageExtra =
+        langId
+            .transform(model -> maybeCreateExtrasForTranslate(actionIntents, model))
+            .or(Optional.<Bundle>absent());
+    if (foreignLanguageExtra.isPresent()) {
+      ExtrasUtils.putForeignLanguageExtra(extras, foreignLanguageExtra.get());
+    }
     if (actionIntents.stream().anyMatch(Objects::nonNull)) {
       ArrayList<Intent> strippedIntents =
           actionIntents.stream()
@@ -672,7 +688,8 @@ final class TextClassifierImpl {
     }
     ExtrasUtils.putEntities(extras, classifications);
     builder.setExtras(extras);
-    return builder.setId(createId(text, start, end)).build();
+    String resultId = createAnnotatorId(text, start, end);
+    return builder.setId(resultId).build();
   }
 
   private static OnClickListener createIntentOnClickListener(final PendingIntent intent) {
@@ -689,16 +706,16 @@ final class TextClassifierImpl {
   private static Optional<Bundle> maybeCreateExtrasForTranslate(
       List<Intent> intents, LangIdModel langId) {
     Optional<Intent> translateIntent =
-        intents.stream()
+        FluentIterable.from(intents)
             .filter(Objects::nonNull)
             .filter(intent -> Intent.ACTION_TRANSLATE.equals(intent.getAction()))
-            .findFirst();
+            .first();
     if (!translateIntent.isPresent()) {
-      return Optional.empty();
+      return Optional.absent();
     }
     Pair<String, Float> topLanguageWithScore = ExtrasUtils.getTopLanguage(translateIntent.get());
     if (topLanguageWithScore == null) {
-      return Optional.empty();
+      return Optional.absent();
     }
     return Optional.of(
         ExtrasUtils.createForeignLanguageExtra(
@@ -708,13 +725,13 @@ final class TextClassifierImpl {
   private ImmutableList<String> detectLanguageTags(
       Optional<LangIdModel> langId, CharSequence text) {
     return langId
-        .map(
+        .transform(
             model -> {
               float threshold = getLangIdThreshold(model);
               EntityConfidence languagesConfidence = detectLanguages(model, text, threshold);
               return ImmutableList.copyOf(languagesConfidence.getEntities());
             })
-        .orElse(ImmutableList.of());
+        .or(ImmutableList.of());
   }
 
   /**
