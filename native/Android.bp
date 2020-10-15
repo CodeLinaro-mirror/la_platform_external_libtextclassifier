@@ -81,7 +81,6 @@ cc_defaults {
 
         "-funsigned-char",
         "-fvisibility=hidden",
-        "-fexceptions",
 
         "-DLIBTEXTCLASSIFIER_UNILIB_ICU",
         "-DZLIB_CONST",
@@ -203,16 +202,14 @@ cc_test {
 cc_test_library {
     name: "libjvm_test_launcher",
     defaults: ["libtextclassifier_defaults"],
-
     srcs: [
         ":libtextclassifier_java_test_sources",
+        "actions/test-utils.cc",
         "utils/testing/annotator.cc",
         "utils/testing/logging_event_listener.cc",
         "testing/jvm_test_launcher.cc",
     ],
-
     version_script: "jni.lds",
-
     static_libs: [
         "libgmock_ndk",
         "libgtest_ndk_c++",
@@ -234,6 +231,7 @@ android_test {
         "androidx.test.espresso.core",
         "androidx.test.ext.truth",
         "truth-prebuilt",
+        "TextClassifierCoverageLib",
     ],
     jni_libs: [
         "libjvm_test_launcher",
