@@ -177,6 +177,7 @@ final class TextClassifierImpl {
                       .setReferenceTimezone(refTime.getZone().getId())
                       .setLocales(localesString)
                       .setDetectedTextLanguageTags(detectLanguageTags)
+                      .setUserFamiliarLanguageTags(LocaleList.getDefault().toLanguageTags())
                       .build(),
                   // Passing null here to suppress intent generation
                   // TODO: Use an explicit flag to suppress it.
@@ -774,7 +775,10 @@ final class TextClassifierImpl {
   private static PendingIntent createPendingIntent(
       final Context context, final Intent intent, int requestCode) {
     return PendingIntent.getActivity(
-        context, requestCode, intent, PendingIntent.FLAG_UPDATE_CURRENT);
+        context,
+        requestCode,
+        intent,
+        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
   }
 
   @Nullable
