@@ -379,6 +379,14 @@ void Rules::AddValueMapping(const std::string& lhs,
       /*callback_param=*/value, max_whitespace_gap, case_sensitive, shard);
 }
 
+void Rules::AddValueMapping(const int lhs, const std::vector<RhsElement>& rhs,
+                            int64 value, const int8 max_whitespace_gap,
+                            const bool case_sensitive, const int shard) {
+  Add(lhs, rhs,
+      /*callback=*/static_cast<CallbackId>(DefaultCallback::kMapping),
+      /*callback_param=*/value, max_whitespace_gap, case_sensitive, shard);
+}
+
 void Rules::AddRegex(const std::string& lhs, const std::string& regex_pattern) {
   AddRegex(AddNonterminal(lhs), regex_pattern);
 }
@@ -386,6 +394,17 @@ void Rules::AddRegex(const std::string& lhs, const std::string& regex_pattern) {
 void Rules::AddRegex(int lhs, const std::string& regex_pattern) {
   nonterminals_[lhs].regex_rules.push_back(regex_rules_.size());
   regex_rules_.push_back(regex_pattern);
+}
+
+bool Rules::UsesFillers() const {
+  for (const Rule& rule : rules_) {
+    for (const RhsElement& rhs_element : rule.rhs) {
+      if (IsNonterminalOfName(rhs_element, kFiller)) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 Ir Rules::Finalize(const std::set<std::string>& predefined_nonterminals) const {
@@ -408,6 +427,12 @@ Ir Rules::Finalize(const std::set<std::string>& predefined_nonterminals) const {
   // multiple rules or that have a filter callback on some rule.
   for (int i = 0; i < nonterminals_.size(); i++) {
     const NontermInfo& nonterminal = nonterminals_[i];
+
+    // Skip predefined nonterminals, they have already been assigned.
+    if (rules.GetNonterminalForName(nonterminal.name) != kUnassignedNonterm) {
+      continue;
+    }
+
     bool unmergeable =
         (nonterminal.from_annotation || nonterminal.rules.size() > 1 ||
          !nonterminal.regex_rules.empty());
@@ -439,6 +464,22 @@ Ir Rules::Finalize(const std::set<std::string>& predefined_nonterminals) const {
   // Define annotations.
   for (const auto& [annotation, nonterminal] : annotation_nonterminals_) {
     rules.AddAnnotation(nonterminal_ids[nonterminal], annotation);
+  }
+
+  // Check whether fillers are still referenced (if they couldn't get optimized
+  // away).
+  if (UsesFillers()) {
+    TC3_LOG(WARNING) << "Rules use fillers that couldn't be optimized, grammar "
+                        "matching performance might be impacted.";
+
+    // Add a definition for the filler:
+    // <filler> = <token>
+    // <filler> = <token> <filler>
+    const Nonterm filler = rules.GetNonterminalForName(kFiller);
+    const Nonterm token =
+        rules.DefineNonterminal(rules.GetNonterminalForName(kTokenNonterm));
+    rules.Add(filler, token);
+    rules.Add(filler, std::vector<Nonterm>{token, filler});
   }
 
   // Now, keep adding eligible rules (rules whose rhs is completely assigned)
