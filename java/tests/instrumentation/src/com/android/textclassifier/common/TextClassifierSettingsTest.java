@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package com.android.textclassifier;
+package com.android.textclassifier.common;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -22,8 +22,6 @@ import android.provider.DeviceConfig;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
 import androidx.test.platform.app.InstrumentationRegistry;
-import com.android.textclassifier.ModelFileManager.ModelType;
-import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import java.util.HashMap;
 import java.util.Map;
@@ -98,57 +96,57 @@ public class TextClassifierSettingsTest {
   }
 
   @Test
-  public void getManifestURLSuffixSetting() {
+  public void getManifestURLSetting() {
     assertSettings(
-        "url_suffix_annotator_en",
-        "suffix:annotator",
+        "manifest_url_annotator_en",
+        "https://annotator",
         settings ->
-            assertThat(settings.getManifestURLSuffix(ModelType.ANNOTATOR, "en"))
-                .isEqualTo("suffix:annotator"));
+            assertThat(settings.getManifestURL(ModelType.ANNOTATOR, "en"))
+                .isEqualTo("https://annotator"));
     assertSettings(
-        "url_suffix_lang_id_universal",
-        "suffix:lang_id",
+        "manifest_url_lang_id_universal",
+        "https://lang_id",
         settings ->
-            assertThat(settings.getManifestURLSuffix(ModelType.LANG_ID, "universal"))
-                .isEqualTo("suffix:lang_id"));
+            assertThat(settings.getManifestURL(ModelType.LANG_ID, "universal"))
+                .isEqualTo("https://lang_id"));
     assertSettings(
-        "url_suffix_actions_suggestions_zh",
-        "suffix:actions_suggestions",
+        "manifest_url_actions_suggestions_zh",
+        "https://actions_suggestions",
         settings ->
-            assertThat(settings.getManifestURLSuffix(ModelType.ACTIONS_SUGGESTIONS, "zh"))
-                .isEqualTo("suffix:actions_suggestions"));
+            assertThat(settings.getManifestURL(ModelType.ACTIONS_SUGGESTIONS, "zh"))
+                .isEqualTo("https://actions_suggestions"));
   }
 
   @Test
-  public void getLanguageTagsForManifestURLSuffix() {
+  public void getLanguageTagsForManifestURL() {
     assertSettings(
         ImmutableMap.of(
-            "url_suffix_annotator_en", "suffix:annotator-en",
-            "url_suffix_annotator_en-us", "suffix:annotator-en-us",
-            "url_suffix_annotator_zh-hant-hk", "suffix:annotator-zh",
-            "url_suffix_lang_id_universal", "suffix:lang_id"),
+            "manifest_url_annotator_en", "https://annotator-en",
+            "manifest_url_annotator_en-us", "https://annotator-en-us",
+            "manifest_url_annotator_zh-hant-hk", "https://annotator-zh",
+            "manifest_url_lang_id_universal", "https://lang_id"),
         settings ->
-            assertThat(settings.getLanguageTagsForManifestURLSuffix(ModelType.ANNOTATOR))
+            assertThat(settings.getLanguageTagsForManifestURL(ModelType.ANNOTATOR))
                 .containsExactly("en", "en-us", "zh-hant-hk"));
 
     assertSettings(
         ImmutableMap.of(
-            "url_suffix_annotator_en", "suffix:annotator-en",
-            "url_suffix_annotator_en-us", "suffix:annotator-en-us",
-            "url_suffix_annotator_zh-hant-hk", "suffix:annotator-zh",
-            "url_suffix_lang_id_universal", "suffix:lang_id"),
+            "manifest_url_annotator_en", "https://annotator-en",
+            "manifest_url_annotator_en-us", "https://annotator-en-us",
+            "manifest_url_annotator_zh-hant-hk", "https://annotator-zh",
+            "manifest_url_lang_id_universal", "https://lang_id"),
         settings ->
-            assertThat(settings.getLanguageTagsForManifestURLSuffix(ModelType.LANG_ID))
-                .containsExactlyElementsIn(ImmutableList.of("universal")));
+            assertThat(settings.getLanguageTagsForManifestURL(ModelType.LANG_ID))
+                .containsExactly("universal"));
 
     assertSettings(
         ImmutableMap.of(
-            "url_suffix_annotator_en", "suffix:annotator-en",
-            "url_suffix_annotator_en-us", "suffix:annotator-en-us",
-            "url_suffix_annotator_zh-hant-hk", "suffix:annotator-zh",
-            "url_suffix_lang_id_universal", "suffix:lang_id"),
+            "manifest_url_annotator_en", "https://annotator-en",
+            "manifest_url_annotator_en-us", "https://annotator-en-us",
+            "manifest_url_annotator_zh-hant-hk", "https://annotator-zh",
+            "manifest_url_lang_id_universal", "https://lang_id"),
         settings ->
-            assertThat(settings.getLanguageTagsForManifestURLSuffix(ModelType.ACTIONS_SUGGESTIONS))
+            assertThat(settings.getLanguageTagsForManifestURL(ModelType.ACTIONS_SUGGESTIONS))
                 .isEmpty());
   }
 
