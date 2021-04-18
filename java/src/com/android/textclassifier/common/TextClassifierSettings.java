@@ -14,14 +14,15 @@
  * limitations under the License.
  */
 
-package com.android.textclassifier;
+package com.android.textclassifier.common;
+
+import static java.util.concurrent.TimeUnit.HOURS;
 
 import android.provider.DeviceConfig;
+import android.provider.DeviceConfig.Properties;
 import android.view.textclassifier.ConversationAction;
 import android.view.textclassifier.TextClassifier;
 import androidx.annotation.NonNull;
-import com.android.textclassifier.ModelFileManager.ModelType;
-import com.android.textclassifier.ModelFileManager.ModelType.ModelTypeDef;
 import com.android.textclassifier.utils.IndentingPrintWriter;
 import com.google.common.annotations.VisibleForTesting;
 import com.google.common.base.Splitter;
@@ -110,30 +111,19 @@ public final class TextClassifierSettings {
 
   /** Whether to enable model downloading with ModelDownloadManager */
   @VisibleForTesting
-  static final String MODEL_DOWNLOAD_MANAGER_ENABLED = "model_download_manager_enabled";
+  public static final String MODEL_DOWNLOAD_MANAGER_ENABLED = "model_download_manager_enabled";
   /** Type of network to download model manifest. A String value of androidx.work.NetworkType. */
   private static final String MANIFEST_DOWNLOAD_REQUIRED_NETWORK_TYPE =
       "manifest_download_required_network_type";
   /** Max attempts allowed for a single ModelDownloader downloading task. */
   @VisibleForTesting
   static final String MODEL_DOWNLOAD_MAX_ATTEMPTS = "model_download_max_attempts";
-  /** The prefix of the URL to download models. E.g. https://www.gstatic.com/android/ */
-  @VisibleForTesting static final String ANNOTATOR_URL_PREFIX = "annotator_url_prefix";
-
-  @VisibleForTesting static final String LANG_ID_URL_PREFIX = "lang_id_url_prefix";
 
   @VisibleForTesting
-  static final String ACTIONS_SUGGESTIONS_URL_PREFIX = "actions_suggestions_url_prefix";
-  /** The suffix of the URL to download models. E.g. q/711/en.fb */
-  @VisibleForTesting
-  static final String PRIMARY_ANNOTATOR_URL_SUFFIX = "primary_annotator_url_suffix";
-
-  @VisibleForTesting static final String PRIMARY_LANG_ID_URL_SUFFIX = "primary_lang_id_url_suffix";
-
-  @VisibleForTesting
-  static final String PRIMARY_ACTIONS_SUGGESTIONS_URL_SUFFIX =
-      "primary_actions_suggestions_url_suffix";
-
+  static final String MODEL_DOWNLOAD_BACKOFF_DELAY_IN_MILLIS =
+      "model_download_backoff_delay_in_millis";
+  /** Flag name for manifest url is dynamically formatted based on model type and model language. */
+  @VisibleForTesting public static final String MANIFEST_URL_TEMPLATE = "manifest_url_%s_%s";
   /** Sampling rate for TextClassifier API logging. */
   static final String TEXTCLASSIFIER_API_LOG_SAMPLE_RATE = "textclassifier_api_log_sample_rate";
 
@@ -201,18 +191,10 @@ public final class TextClassifierSettings {
   private static final boolean TRANSLATE_IN_CLASSIFICATION_ENABLED_DEFAULT = true;
   private static final boolean DETECT_LANGUAGES_FROM_TEXT_ENABLED_DEFAULT = true;
   private static final boolean MODEL_DOWNLOAD_MANAGER_ENABLED_DEFAULT = false;
-  // Manifest files are usually small, default to any network type
-  private static final String MANIFEST_DOWNLOAD_REQUIRED_NETWORK_TYPE_DEFAULT = "NOT_ROAMING";
+  private static final String MANIFEST_DOWNLOAD_REQUIRED_NETWORK_TYPE_DEFAULT = "UNMETERED";
   private static final int MODEL_DOWNLOAD_MAX_ATTEMPTS_DEFAULT = 5;
-  private static final String ANNOTATOR_URL_PREFIX_DEFAULT =
-      "https://www.gstatic.com/android/text_classifier/";
-  private static final String LANG_ID_URL_PREFIX_DEFAULT =
-      "https://www.gstatic.com/android/text_classifier/langid/";
-  private static final String ACTIONS_SUGGESTIONS_URL_PREFIX_DEFAULT =
-      "https://www.gstatic.com/android/text_classifier/actions/";
-  private static final String PRIMARY_ANNOTATOR_URL_SUFFIX_DEFAULT = "";
-  private static final String PRIMARY_LANG_ID_URL_SUFFIX_DEFAULT = "";
-  private static final String PRIMARY_ACTIONS_SUGGESTIONS_URL_SUFFIX_DEFAULT = "";
+  private static final long MODEL_DOWNLOAD_BACKOFF_DELAY_IN_MILLIS_DEFAULT = HOURS.toMillis(1);
+  private static final String MANIFEST_URL_DEFAULT = "";
   private static final float[] LANG_ID_CONTEXT_SETTINGS_DEFAULT = new float[] {20f, 1.0f, 0.4f};
   /**
    * Sampling rate for API logging. For example, 100 means there is a 0.01 chance that the API call
@@ -220,8 +202,20 @@ public final class TextClassifierSettings {
    */
   private static final int TEXTCLASSIFIER_API_LOG_SAMPLE_RATE_DEFAULT = 10;
 
-  interface IDeviceConfig {
+  // TODO(licha): Consider removing this. We can use real device config for testing.
+  /** DeviceConfig interface to facilitate testing. */
+  @VisibleForTesting
+  public interface IDeviceConfig {
+    default Properties getProperties(@NonNull String namespace, @NonNull String... names) {
+      return new Properties.Builder(namespace).build();
+    }
+
     default int getInt(@NonNull String namespace, @NonNull String name, @NonNull int defaultValue) {
+      return defaultValue;
+    }
+
+    default long getLong(
+        @NonNull String namespace, @NonNull String name, @NonNull long defaultValue) {
       return defaultValue;
     }
 
@@ -244,9 +238,20 @@ public final class TextClassifierSettings {
   private static final IDeviceConfig DEFAULT_DEVICE_CONFIG =
       new IDeviceConfig() {
         @Override
+        public Properties getProperties(@NonNull String namespace, @NonNull String... names) {
+          return DeviceConfig.getProperties(namespace, names);
+        }
+
+        @Override
         public int getInt(
             @NonNull String namespace, @NonNull String name, @NonNull int defaultValue) {
           return DeviceConfig.getInt(namespace, name, defaultValue);
+        }
+
+        @Override
+        public long getLong(
+            @NonNull String namespace, @NonNull String name, @NonNull long defaultValue) {
+          return DeviceConfig.getLong(namespace, name, defaultValue);
         }
 
         @Override
@@ -362,42 +367,59 @@ public final class TextClassifierSettings {
         NAMESPACE, MODEL_DOWNLOAD_MANAGER_ENABLED, MODEL_DOWNLOAD_MANAGER_ENABLED_DEFAULT);
   }
 
+  /** Returns a string which represents a androidx.work.NetworkType enum. */
+  public String getManifestDownloadRequiredNetworkType() {
+    return deviceConfig.getString(
+        NAMESPACE,
+        MANIFEST_DOWNLOAD_REQUIRED_NETWORK_TYPE,
+        MANIFEST_DOWNLOAD_REQUIRED_NETWORK_TYPE_DEFAULT);
+  }
+
   public int getModelDownloadMaxAttempts() {
     return deviceConfig.getInt(
         NAMESPACE, MODEL_DOWNLOAD_MAX_ATTEMPTS, MODEL_DOWNLOAD_MAX_ATTEMPTS_DEFAULT);
   }
 
-  public String getModelURLPrefix(@ModelTypeDef String modelType) {
-    switch (modelType) {
-      case ModelType.ANNOTATOR:
-        return deviceConfig.getString(
-            NAMESPACE, ANNOTATOR_URL_PREFIX, ANNOTATOR_URL_PREFIX_DEFAULT);
-      case ModelType.LANG_ID:
-        return deviceConfig.getString(NAMESPACE, LANG_ID_URL_PREFIX, LANG_ID_URL_PREFIX_DEFAULT);
-      case ModelType.ACTIONS_SUGGESTIONS:
-        return deviceConfig.getString(
-            NAMESPACE, ACTIONS_SUGGESTIONS_URL_PREFIX, ACTIONS_SUGGESTIONS_URL_PREFIX_DEFAULT);
-      default:
-        return "";
-    }
+  public long getModelDownloadBackoffDelayInMillis() {
+    return deviceConfig.getLong(
+        NAMESPACE,
+        MODEL_DOWNLOAD_BACKOFF_DELAY_IN_MILLIS,
+        MODEL_DOWNLOAD_BACKOFF_DELAY_IN_MILLIS_DEFAULT);
   }
 
-  public String getPrimaryModelURLSuffix(@ModelTypeDef String modelType) {
-    switch (modelType) {
-      case ModelType.ANNOTATOR:
-        return deviceConfig.getString(
-            NAMESPACE, PRIMARY_ANNOTATOR_URL_SUFFIX, PRIMARY_ANNOTATOR_URL_SUFFIX_DEFAULT);
-      case ModelType.LANG_ID:
-        return deviceConfig.getString(
-            NAMESPACE, PRIMARY_LANG_ID_URL_SUFFIX, PRIMARY_LANG_ID_URL_SUFFIX_DEFAULT);
-      case ModelType.ACTIONS_SUGGESTIONS:
-        return deviceConfig.getString(
-            NAMESPACE,
-            PRIMARY_ACTIONS_SUGGESTIONS_URL_SUFFIX,
-            PRIMARY_ACTIONS_SUGGESTIONS_URL_SUFFIX_DEFAULT);
-      default:
-        return "";
+  /**
+   * Get model's manifest url for given model type and language.
+   *
+   * @param modelType the type of model for the target url
+   * @param modelLanguageTag the language tag for the model (e.g. en), but can also be "universal"
+   * @return DeviceConfig configured url or empty string if not set
+   */
+  public String getManifestURL(@ModelType.ModelTypeDef String modelType, String modelLanguageTag) {
+    // E.g: manifest_url_annotator_zh, manifest_url_lang_id_universal,
+    // manifest_url_actions_suggestions_en
+    String urlFlagName = String.format(MANIFEST_URL_TEMPLATE, modelType, modelLanguageTag);
+    return deviceConfig.getString(NAMESPACE, urlFlagName, MANIFEST_URL_DEFAULT);
+  }
+
+  /**
+   * Gets all language variants configured for a specific ModelType.
+   *
+   * <p>For a specific language, there can be many variants: de-CH, de-LI, zh-Hans, zh-Hant. There
+   * is no easy way to hardcode the list in client. Therefore, we parse all configured flag's name
+   * in DeviceConfig, and let the client to choose the best variant to download.
+   */
+  public ImmutableList<String> getLanguageTagsForManifestURL(
+      @ModelType.ModelTypeDef String modelType) {
+    String urlFlagBaseName = String.format(MANIFEST_URL_TEMPLATE, modelType, /* language */ "");
+    Properties properties = deviceConfig.getProperties(NAMESPACE);
+    ImmutableList.Builder<String> variantsBuilder = ImmutableList.builder();
+    for (String name : properties.getKeyset()) {
+      if (name.startsWith(urlFlagBaseName)
+          && properties.getString(name, /* defaultValue= */ null) != null) {
+        variantsBuilder.add(name.substring(urlFlagBaseName.length()));
+      }
     }
+    return variantsBuilder.build();
   }
 
   public int getTextClassifierApiLogSampleRate() {
@@ -405,7 +427,7 @@ public final class TextClassifierSettings {
         NAMESPACE, TEXTCLASSIFIER_API_LOG_SAMPLE_RATE, TEXTCLASSIFIER_API_LOG_SAMPLE_RATE_DEFAULT);
   }
 
-  void dump(IndentingPrintWriter pw) {
+  public void dump(IndentingPrintWriter pw) {
     pw.println("TextClassifierSettings:");
     pw.increaseIndent();
     pw.printPair(CLASSIFY_TEXT_MAX_RANGE_LENGTH, getClassifyTextMaxRangeLength());
@@ -427,15 +449,7 @@ public final class TextClassifierSettings {
     pw.printPair(TRANSLATE_IN_CLASSIFICATION_ENABLED, isTranslateInClassificationEnabled());
     pw.printPair(MODEL_DOWNLOAD_MANAGER_ENABLED, isModelDownloadManagerEnabled());
     pw.printPair(MODEL_DOWNLOAD_MAX_ATTEMPTS, getModelDownloadMaxAttempts());
-    pw.printPair(ANNOTATOR_URL_PREFIX, getModelURLPrefix(ModelType.ANNOTATOR));
-    pw.printPair(LANG_ID_URL_PREFIX, getModelURLPrefix(ModelType.LANG_ID));
-    pw.printPair(ACTIONS_SUGGESTIONS_URL_PREFIX, getModelURLPrefix(ModelType.ACTIONS_SUGGESTIONS));
     pw.decreaseIndent();
-    pw.printPair(PRIMARY_ANNOTATOR_URL_SUFFIX, getPrimaryModelURLSuffix(ModelType.ANNOTATOR));
-    pw.printPair(PRIMARY_LANG_ID_URL_SUFFIX, getPrimaryModelURLSuffix(ModelType.LANG_ID));
-    pw.printPair(
-        PRIMARY_ACTIONS_SUGGESTIONS_URL_SUFFIX,
-        getPrimaryModelURLSuffix(ModelType.ACTIONS_SUGGESTIONS));
     pw.printPair(TEXTCLASSIFIER_API_LOG_SAMPLE_RATE, getTextClassifierApiLogSampleRate());
     pw.decreaseIndent();
   }

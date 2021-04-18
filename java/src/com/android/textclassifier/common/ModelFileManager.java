@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package com.android.textclassifier;
+package com.android.textclassifier.common;
 
 import android.content.Context;
 import android.content.res.AssetFileDescriptor;
@@ -23,9 +23,8 @@ import android.os.LocaleList;
 import android.os.ParcelFileDescriptor;
 import android.util.ArraySet;
 import androidx.annotation.GuardedBy;
-import androidx.annotation.StringDef;
 import androidx.collection.ArrayMap;
-import com.android.textclassifier.ModelFileManager.ModelType.ModelTypeDef;
+import com.android.textclassifier.common.ModelType.ModelTypeDef;
 import com.android.textclassifier.common.base.TcLog;
 import com.android.textclassifier.common.logging.ResultIdUtils.ModelInfo;
 import com.android.textclassifier.utils.IndentingPrintWriter;
@@ -40,8 +39,6 @@ import com.google.common.base.Supplier;
 import com.google.common.collect.ImmutableList;
 import java.io.File;
 import java.io.IOException;
-import java.lang.annotation.Retention;
-import java.lang.annotation.RetentionPolicy;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -58,7 +55,7 @@ import javax.annotation.Nullable;
  * Manages all model files in storage. {@link TextClassifierImpl} depends on this class to get the
  * model files to load.
  */
-final class ModelFileManager {
+public final class ModelFileManager {
 
   private static final String TAG = "ModelFileManager";
 
@@ -128,7 +125,7 @@ final class ModelFileManager {
   }
 
   @VisibleForTesting
-  ModelFileManager(Context context, List<ModelFileLister> modelFileListers) {
+  public ModelFileManager(Context context, List<ModelFileLister> modelFileListers) {
     this.modelDownloaderDir = new File(context.getFilesDir(), DOWNLOAD_SUB_DIR_NAME);
     this.modelFileListers = ImmutableList.copyOf(modelFileListers);
   }
@@ -339,6 +336,7 @@ final class ModelFileManager {
 
     ModelFile bestModel = null;
     for (ModelFile model : listModelFiles(modelType)) {
+      // TODO(licha): update this when we want to support multiple languages
       if (model.isAnyLanguageSupported(languageRangeList)) {
         if (model.isPreferredTo(bestModel)) {
           bestModel = model;
@@ -386,8 +384,16 @@ final class ModelFileManager {
    * @param modelType the type of the model image to download
    * @param manifestUrl the unique remote url of the model manifest
    */
-  public File getDownloadTargetFile(@ModelTypeDef String modelType, String manifestUrl) {
-    String fileName = String.format("%s.%d.model", modelType, manifestUrl.hashCode());
+  public File getDownloadTargetFile(@ModelType.ModelTypeDef String modelType, String manifestUrl) {
+    // TODO(licha): Consider preserving the folder hierarchy of the URL
+    String fileMidName = manifestUrl.replaceAll("[^A-Za-z0-9]", "_");
+    if (fileMidName.startsWith("https___")) {
+      fileMidName = fileMidName.substring("https___".length());
+    }
+    if (fileMidName.endsWith("_manifest")) {
+      fileMidName = fileMidName.substring(0, fileMidName.length() - "_manifest".length());
+    }
+    String fileName = String.format("%s.%s.model", modelType, fileMidName);
     return new File(modelDownloaderDir, fileName);
   }
 
@@ -611,25 +617,5 @@ final class ModelFileManager {
           .map(modelFile -> modelFile.transform(ModelFileManager.ModelFile::toModelInfo))
           .collect(Collectors.collectingAndThen(Collectors.toList(), ImmutableList::copyOf));
     }
-  }
-
-  /** Effectively an enum class to represent types of models. */
-  public static final class ModelType {
-    @Retention(RetentionPolicy.SOURCE)
-    @StringDef({ANNOTATOR, LANG_ID, ACTIONS_SUGGESTIONS})
-    @interface ModelTypeDef {}
-
-    public static final String ANNOTATOR = "annotator";
-    public static final String LANG_ID = "lang_id";
-    public static final String ACTIONS_SUGGESTIONS = "actions_suggestions";
-
-    public static final ImmutableList<String> VALUES =
-        ImmutableList.of(ANNOTATOR, LANG_ID, ACTIONS_SUGGESTIONS);
-
-    public static ImmutableList<String> values() {
-      return VALUES;
-    }
-
-    private ModelType() {}
   }
 }

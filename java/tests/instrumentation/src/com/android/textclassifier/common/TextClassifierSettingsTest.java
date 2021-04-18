@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package com.android.textclassifier;
+package com.android.textclassifier.common;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -22,7 +22,9 @@ import android.provider.DeviceConfig;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
 import androidx.test.platform.app.InstrumentationRegistry;
-import com.android.textclassifier.ModelFileManager.ModelType;
+import com.google.common.collect.ImmutableMap;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.function.Consumer;
 import org.junit.After;
 import org.junit.Before;
@@ -94,58 +96,82 @@ public class TextClassifierSettingsTest {
   }
 
   @Test
-  public void modelURLPrefixSetting() {
+  public void getManifestURLSetting() {
     assertSettings(
-        TextClassifierSettings.ANNOTATOR_URL_PREFIX,
-        "prefix:annotator",
+        "manifest_url_annotator_en",
+        "https://annotator",
         settings ->
-            assertThat(settings.getModelURLPrefix(ModelType.ANNOTATOR))
-                .isEqualTo("prefix:annotator"));
+            assertThat(settings.getManifestURL(ModelType.ANNOTATOR, "en"))
+                .isEqualTo("https://annotator"));
     assertSettings(
-        TextClassifierSettings.LANG_ID_URL_PREFIX,
-        "prefix:lang_id",
+        "manifest_url_lang_id_universal",
+        "https://lang_id",
         settings ->
-            assertThat(settings.getModelURLPrefix(ModelType.LANG_ID)).isEqualTo("prefix:lang_id"));
+            assertThat(settings.getManifestURL(ModelType.LANG_ID, "universal"))
+                .isEqualTo("https://lang_id"));
     assertSettings(
-        TextClassifierSettings.ACTIONS_SUGGESTIONS_URL_PREFIX,
-        "prefix:actions_suggestions",
+        "manifest_url_actions_suggestions_zh",
+        "https://actions_suggestions",
         settings ->
-            assertThat(settings.getModelURLPrefix(ModelType.ACTIONS_SUGGESTIONS))
-                .isEqualTo("prefix:actions_suggestions"));
+            assertThat(settings.getManifestURL(ModelType.ACTIONS_SUGGESTIONS, "zh"))
+                .isEqualTo("https://actions_suggestions"));
   }
 
   @Test
-  public void primaryModelURLSuffixSetting() {
+  public void getLanguageTagsForManifestURL() {
     assertSettings(
-        TextClassifierSettings.PRIMARY_ANNOTATOR_URL_SUFFIX,
-        "suffix:annotator",
+        ImmutableMap.of(
+            "manifest_url_annotator_en", "https://annotator-en",
+            "manifest_url_annotator_en-us", "https://annotator-en-us",
+            "manifest_url_annotator_zh-hant-hk", "https://annotator-zh",
+            "manifest_url_lang_id_universal", "https://lang_id"),
         settings ->
-            assertThat(settings.getPrimaryModelURLSuffix(ModelType.ANNOTATOR))
-                .isEqualTo("suffix:annotator"));
+            assertThat(settings.getLanguageTagsForManifestURL(ModelType.ANNOTATOR))
+                .containsExactly("en", "en-us", "zh-hant-hk"));
+
     assertSettings(
-        TextClassifierSettings.PRIMARY_LANG_ID_URL_SUFFIX,
-        "suffix:lang_id",
+        ImmutableMap.of(
+            "manifest_url_annotator_en", "https://annotator-en",
+            "manifest_url_annotator_en-us", "https://annotator-en-us",
+            "manifest_url_annotator_zh-hant-hk", "https://annotator-zh",
+            "manifest_url_lang_id_universal", "https://lang_id"),
         settings ->
-            assertThat(settings.getPrimaryModelURLSuffix(ModelType.LANG_ID))
-                .isEqualTo("suffix:lang_id"));
+            assertThat(settings.getLanguageTagsForManifestURL(ModelType.LANG_ID))
+                .containsExactly("universal"));
+
     assertSettings(
-        TextClassifierSettings.PRIMARY_ACTIONS_SUGGESTIONS_URL_SUFFIX,
-        "suffix:actions_suggestions",
+        ImmutableMap.of(
+            "manifest_url_annotator_en", "https://annotator-en",
+            "manifest_url_annotator_en-us", "https://annotator-en-us",
+            "manifest_url_annotator_zh-hant-hk", "https://annotator-zh",
+            "manifest_url_lang_id_universal", "https://lang_id"),
         settings ->
-            assertThat(settings.getPrimaryModelURLSuffix(ModelType.ACTIONS_SUGGESTIONS))
-                .isEqualTo("suffix:actions_suggestions"));
+            assertThat(settings.getLanguageTagsForManifestURL(ModelType.ACTIONS_SUGGESTIONS))
+                .isEmpty());
   }
 
   private static void assertSettings(
       String key, String value, Consumer<TextClassifierSettings> settingsConsumer) {
-    final String originalValue =
-        DeviceConfig.getProperty(DeviceConfig.NAMESPACE_TEXTCLASSIFIER, key);
+    assertSettings(ImmutableMap.of(key, value), settingsConsumer);
+  }
+
+  private static void assertSettings(
+      Map<String, String> keyValueMap, Consumer<TextClassifierSettings> settingsConsumer) {
+    HashMap<String, String> keyOriginalValueMap = new HashMap<>();
+    for (String key : keyValueMap.keySet()) {
+      keyOriginalValueMap.put(
+          key, DeviceConfig.getProperty(DeviceConfig.NAMESPACE_TEXTCLASSIFIER, key));
+    }
     TextClassifierSettings settings = new TextClassifierSettings();
     try {
-      setDeviceConfig(key, value);
+      for (String key : keyValueMap.keySet()) {
+        setDeviceConfig(key, keyValueMap.get(key));
+      }
       settingsConsumer.accept(settings);
     } finally {
-      setDeviceConfig(key, originalValue);
+      for (String key : keyValueMap.keySet()) {
+        setDeviceConfig(key, keyOriginalValueMap.get(key));
+      }
     }
   }
 
