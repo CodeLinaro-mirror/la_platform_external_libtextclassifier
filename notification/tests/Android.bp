@@ -42,7 +42,7 @@ android_test {
     ],
 
     test_suites: [
-        "general-tests", "mts-extservices"
+        "device-tests", "mts-extservices"
     ],
 
     min_sdk_version: "30",

@@ -54,7 +54,7 @@ android_test {
     ],
 
     test_suites: [
-        "general-tests", "mts-extservices"
+        "device-tests", "mts-extservices"
     ],
 
     plugins: ["androidx.room_room-compiler-plugin",],
