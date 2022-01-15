@@ -16,7 +16,10 @@
 
 package com.android.textclassifier.downloader;
 
+import static java.lang.Math.min;
+
 import android.content.Context;
+import android.os.LocaleList;
 import android.util.ArrayMap;
 import android.util.Pair;
 import androidx.work.ListenableWorker;
@@ -31,6 +34,7 @@ import com.android.textclassifier.downloader.DownloadedModelDatabase.ManifestEnr
 import com.android.textclassifier.downloader.DownloadedModelDatabase.Model;
 import com.google.common.annotations.VisibleForTesting;
 import com.google.common.base.Preconditions;
+import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.util.concurrent.FluentFuture;
 import com.google.common.util.concurrent.Futures;
@@ -40,10 +44,9 @@ import com.google.errorprone.annotations.concurrent.GuardedBy;
 import java.util.ArrayList;
 import java.util.Locale;
 
-// TODO(licha): Rename this to ModelDownloadWorker.
 /** The WorkManager worker to download models for TextClassifierService. */
-public final class NewModelDownloadWorker extends ListenableWorker {
-  private static final String TAG = "NewModelDownloadWorker";
+public final class ModelDownloadWorker extends ListenableWorker {
+  private static final String TAG = "ModelDownloadWorker";
 
   private final ListeningExecutorService executorService;
   private final ModelDownloader downloader;
@@ -55,20 +58,20 @@ public final class NewModelDownloadWorker extends ListenableWorker {
   @GuardedBy("lock")
   private final ArrayMap<String, ListenableFuture<Void>> pendingDownloads;
 
-  private ImmutableMap<String, Pair<String, String>> modelTypeToLocaleTagAndManifestUrls;
+  private ImmutableMap<String, ManifestsToDownloadByType> manifestsToDownload;
 
-  public NewModelDownloadWorker(Context context, WorkerParameters workerParams) {
+  public ModelDownloadWorker(Context context, WorkerParameters workerParams) {
     super(context, workerParams);
     this.executorService = TextClassifierServiceExecutors.getDownloaderExecutor();
     this.downloader = new ModelDownloaderImpl(context, executorService);
     this.downloadedModelManager = DownloadedModelManagerImpl.getInstance(context);
     this.settings = new TextClassifierSettings();
     this.pendingDownloads = new ArrayMap<>();
-    this.modelTypeToLocaleTagAndManifestUrls = null;
+    this.manifestsToDownload = null;
   }
 
   @VisibleForTesting
-  NewModelDownloadWorker(
+  ModelDownloadWorker(
       Context context,
       WorkerParameters workerParams,
       ListeningExecutorService executorService,
@@ -81,7 +84,7 @@ public final class NewModelDownloadWorker extends ListenableWorker {
     this.downloadedModelManager = downloadedModelManager;
     this.settings = settings;
     this.pendingDownloads = new ArrayMap<>();
-    this.modelTypeToLocaleTagAndManifestUrls = null;
+    this.manifestsToDownload = null;
   }
 
   @Override
@@ -100,8 +103,8 @@ public final class NewModelDownloadWorker extends ListenableWorker {
     return FluentFuture.from(Futures.submitAsync(this::checkAndDownloadModels, executorService))
         .transform(
             allSucceeded -> {
-              Preconditions.checkNotNull(modelTypeToLocaleTagAndManifestUrls);
-              downloadedModelManager.onDownloadCompleted(modelTypeToLocaleTagAndManifestUrls);
+              Preconditions.checkNotNull(manifestsToDownload);
+              downloadedModelManager.onDownloadCompleted(manifestsToDownload);
               TcLog.v(TAG, "Download work completed. Succeeded: " + allSucceeded);
               return allSucceeded
                   ? ListenableWorker.Result.success()
@@ -118,40 +121,76 @@ public final class NewModelDownloadWorker extends ListenableWorker {
   }
 
   /**
+   * Checks device settings and returns the list of locales to download according to multi language
+   * support settings. Guarantees that the primary locale goes first.
+   */
+  private ImmutableList<Locale> getLocalesToDownload() {
+    LocaleList localeList = LocaleList.getAdjustedDefault();
+    Locale primaryLocale = localeList.get(0);
+    if (!settings.isMultiLanguageSupportEnabled()) {
+      return ImmutableList.of(primaryLocale);
+    }
+    ImmutableList.Builder<Locale> localesToDownloadBuilder = ImmutableList.builder();
+    int size = min(settings.getMultiLanguageModelsLimit(), localeList.size());
+    for (int i = 0; i < size; i++) {
+      localesToDownloadBuilder.add(localeList.get(i));
+    }
+    return localesToDownloadBuilder.build();
+  }
+
+  /**
+   * Returns list of locales to download from {@code localeList} for the given {@code modelType}.
+   */
+  private ImmutableList<Locale> getLocalesToDownloadByType(
+      ImmutableList<Locale> localeList, @ModelTypeDef String modelType) {
+    if (!settings.getEnabledModelTypesForMultiLanguageSupport().contains(modelType)) {
+      return ImmutableList.of(Locale.getDefault());
+    }
+    return localeList;
+  }
+
+  /**
    * Check device config and dispatch download tasks for all modelTypes.
    *
    * <p>Download tasks will be combined and logged after completion. Return true if all tasks
    * succeeded
    */
   private ListenableFuture<Boolean> checkAndDownloadModels() {
-    Locale primaryLocale = Locale.getDefault();
+    ImmutableList<Locale> localesToDownload = getLocalesToDownload();
     ArrayList<ListenableFuture<Boolean>> downloadResultFutures = new ArrayList<>();
-    ImmutableMap.Builder<String, Pair<String, String>> modelTypeToLocaleTagAndManifestUrlsBuilder =
+    ImmutableMap.Builder<String, ManifestsToDownloadByType> manifestsToDownloadBuilder =
         ImmutableMap.builder();
     for (String modelType : ModelType.values()) {
-      Pair<String, String> bestLocaleTagAndManifestUrl =
-          LocaleUtils.lookupBestLocaleTagAndManifestUrl(modelType, primaryLocale, settings);
-      if (bestLocaleTagAndManifestUrl == null) {
-        TcLog.w(
+      ImmutableList<Locale> localesToDownloadByType =
+          getLocalesToDownloadByType(localesToDownload, modelType);
+      ImmutableMap.Builder<String, String> localeTagToManifestUrlBuilder = ImmutableMap.builder();
+      for (Locale locale : localesToDownloadByType) {
+        Pair<String, String> bestLocaleTagAndManifestUrl =
+            LocaleUtils.lookupBestLocaleTagAndManifestUrl(modelType, locale, settings);
+        if (bestLocaleTagAndManifestUrl == null) {
+          TcLog.w(
+              TAG,
+              String.format("No suitable manifest for %s, %s", modelType, locale.toLanguageTag()));
+          continue;
+        }
+        String bestLocaleTag = bestLocaleTagAndManifestUrl.first;
+        String manifestUrl = bestLocaleTagAndManifestUrl.second;
+        localeTagToManifestUrlBuilder.put(bestLocaleTag, manifestUrl);
+        TcLog.d(
             TAG,
             String.format(
-                "No suitable manifest for %s, %s", modelType, primaryLocale.toLanguageTag()));
-        continue;
+                "model type: %s, current locale tag: %s, best locale tag: %s, manifest url: %s",
+                modelType, locale.toLanguageTag(), bestLocaleTag, manifestUrl));
+        if (!shouldDownloadManifest(modelType, bestLocaleTag, manifestUrl)) {
+          continue;
+        }
+        downloadResultFutures.add(
+            downloadManifestAndRegister(modelType, bestLocaleTag, manifestUrl));
       }
-      modelTypeToLocaleTagAndManifestUrlsBuilder.put(modelType, bestLocaleTagAndManifestUrl);
-      String bestLocaleTag = bestLocaleTagAndManifestUrl.first;
-      String manifestUrl = bestLocaleTagAndManifestUrl.second;
-      TcLog.d(
-          TAG,
-          String.format(
-              "model type: %s, device locale tag: %s, best locale tag: %s, manifest url: %s",
-              modelType, primaryLocale.toLanguageTag(), bestLocaleTag, manifestUrl));
-      if (!shouldDownloadManifest(modelType, bestLocaleTag, manifestUrl)) {
-        continue;
-      }
-      downloadResultFutures.add(downloadManifestAndRegister(modelType, bestLocaleTag, manifestUrl));
+      manifestsToDownloadBuilder.put(
+          modelType, ManifestsToDownloadByType.create(localeTagToManifestUrlBuilder.build()));
     }
-    modelTypeToLocaleTagAndManifestUrls = modelTypeToLocaleTagAndManifestUrlsBuilder.build();
+    manifestsToDownload = manifestsToDownloadBuilder.build();
 
     return Futures.whenAllComplete(downloadResultFutures)
         .call(
