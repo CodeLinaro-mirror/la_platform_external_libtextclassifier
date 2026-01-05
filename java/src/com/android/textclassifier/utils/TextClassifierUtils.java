@@ -22,6 +22,7 @@ import android.view.textclassifier.TextClassifier;
 public class TextClassifierUtils {
     public static final String TYPE_OTP = getOtpType();
     public static final String TYPE_SMS_RETRIEVER_OTP = getSmsRetrieverOtpType();
+    public static final String TYPE_SMS_WEB_OTP = getSmsWebOtpType();
 
     private static String getOtpType() {
         if (!isAtLeastB() || !Flags.textClassifierChoiceApiEnabled()) {
@@ -35,6 +36,13 @@ public class TextClassifierUtils {
             return "sms_retriever_otp";
         }
         return TextClassifier.TYPE_SMS_RETRIEVER_OTP;
+    }
+
+    private static String getSmsWebOtpType() {
+        if (!isAtLeast25Q4() || !android.view.flags.Flags.redactWebOtpSmsApi()) {
+            return "sms_web_otp";
+        }
+        return TextClassifier.TYPE_SMS_WEB_OTP;
     }
 
     public static boolean isAtLeastB() {
