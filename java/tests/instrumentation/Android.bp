@@ -74,6 +74,8 @@ android_test {
         "androidx.work_work-testing",
         "TextClassifierServiceTestingLib",
         "truth",
+        "TestParameterInjector",
+        "kotlin-reflect",
     ],
 
     jni_libs: [
