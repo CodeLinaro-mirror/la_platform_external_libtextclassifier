@@ -27,7 +27,7 @@ import com.android.textclassifier.testing.FakeContextBuilder
 import com.android.textclassifier.testing.TestingDeviceConfig
 import com.android.textclassifier.utils.TextClassifierUtils
 import com.google.android.textclassifier.AnnotatorModel
-import org.junit.Assert
+import com.google.common.truth.Expect
 import org.junit.Assume
 import org.junit.Before
 import org.junit.Rule
@@ -42,6 +42,9 @@ import org.mockito.junit.MockitoJUnit
 class OtpDetectorTest {
     @get:Rule
     val mockitoRule = MockitoJUnit.rule()
+
+    @get:Rule
+    val expect = Expect.create()
 
     private val englishLanguageTag = ULocale.ENGLISH.toLanguageTag()
     private val englishLanguageTagList = listOf(englishLanguageTag)
@@ -88,8 +91,8 @@ class OtpDetectorTest {
         doReturn(TextLanguage.Builder().putLocale(ULocale.ENGLISH, 0.9f).build())
             .`when`(tc)
             .detectLanguage(any())
-        Assert.assertFalse(OtpDetector.containsOtp("hello", this.tc))
-        Assert.assertTrue(OtpDetector.containsOtp("Your OTP code is 123456", this.tc))
+        expect.that(OtpDetector.containsOtp("hello", this.tc)).isFalse()
+        expect.that(OtpDetector.containsOtp("Your OTP code is 123456", this.tc)).isTrue()
     }
 
     @Test
@@ -98,8 +101,8 @@ class OtpDetectorTest {
         doReturn(TextLanguage.Builder().putLocale(ULocale.ENGLISH, 0.3f).build())
             .`when`(tc)
             .detectLanguage(any())
-        Assert.assertFalse(OtpDetector.containsOtp("Your OTP code is 123456", this.tc))
-        Assert.assertTrue(OtpDetector.containsOtp("<#> Your OTP code is 123456", this.tc))
+        expect.that(OtpDetector.containsOtp("Your OTP code is 123456", this.tc)).isFalse()
+        expect.that(OtpDetector.containsOtp("<#> Your OTP code is 123456", this.tc)).isTrue()
     }
 
     @Test
@@ -132,7 +135,7 @@ class OtpDetectorTest {
         )
 
         for (otpMessage in acceptedPinPatterns) {
-            Assert.assertTrue(OtpDetector.containsOtp(otpMessage, englishLanguageTagList))
+            expect.that(OtpDetector.containsOtp(otpMessage, englishLanguageTagList)).isTrue()
         }
     }
 
@@ -145,21 +148,18 @@ class OtpDetectorTest {
         val maxLen = "12345678"
         val tooLong = "123456789"
 
-        Assert.assertTrue(OtpDetector.containsOtpLikePattern(minLenNumOnly, englishLanguageTag))
-        Assert.assertTrue(OtpDetector.containsOtpLikePattern(maxLen, englishLanguageTag))
-        Assert.assertFalse(
-            "$tooShortNumOnly is too short",
-            OtpDetector.containsOtpLikePattern(tooShortNumOnly, englishLanguageTag)
-        )
-        Assert.assertFalse(
-            "$tooLong is too long",
-            OtpDetector.containsOtpLikePattern(tooLong, englishLanguageTag)
-        )
-        Assert.assertTrue(OtpDetector.containsOtpLikePattern(twoTriplets, englishLanguageTag))
-        Assert.assertFalse(
-            "$tooShortTriplets is too short",
-            OtpDetector.containsOtpLikePattern(tooShortTriplets, englishLanguageTag)
-        )
+        expect.that(OtpDetector.containsOtpLikePattern(minLenNumOnly, englishLanguageTag)).isTrue()
+        expect.that(OtpDetector.containsOtpLikePattern(maxLen, englishLanguageTag)).isTrue()
+        expect.withMessage("$tooShortNumOnly is too short")
+            .that(OtpDetector.containsOtpLikePattern(tooShortNumOnly, englishLanguageTag))
+            .isFalse()
+        expect.withMessage("$tooLong is too long")
+            .that(OtpDetector.containsOtpLikePattern(tooLong, englishLanguageTag))
+            .isFalse()
+        expect.that(OtpDetector.containsOtpLikePattern(twoTriplets, englishLanguageTag)).isTrue()
+        expect.withMessage("$tooShortTriplets is too short")
+            .that(OtpDetector.containsOtpLikePattern(tooShortTriplets, englishLanguageTag))
+            .isFalse()
     }
 
     @Test
@@ -168,11 +168,10 @@ class OtpDetectorTest {
         val uppercase = "1234Ŀ5"
         val ideographicInMiddle = "123码456"
 
-        Assert.assertFalse(OtpDetector.containsOtpLikePattern(lowercase, englishLanguageTag))
-        Assert.assertFalse(OtpDetector.containsOtpLikePattern(uppercase, englishLanguageTag))
-        Assert.assertFalse(
-            OtpDetector.containsOtpLikePattern(ideographicInMiddle, englishLanguageTag)
-        )
+        expect.that(OtpDetector.containsOtpLikePattern(lowercase, englishLanguageTag)).isFalse()
+        expect.that(OtpDetector.containsOtpLikePattern(uppercase, englishLanguageTag)).isFalse()
+        expect.that(OtpDetector.containsOtpLikePattern(ideographicInMiddle, englishLanguageTag))
+            .isFalse()
     }
 
     @Test
@@ -182,13 +181,11 @@ class OtpDetectorTest {
         val consecutiveDashes = "1--2345"
         val oopsAllDashes = "------"
 
-        Assert.assertTrue(OtpDetector.containsOtpLikePattern(oneDash, englishLanguageTag))
-        Assert.assertTrue(OtpDetector.containsOtpLikePattern(oneDash, englishLanguageTag))
-        Assert.assertTrue(OtpDetector.containsOtpLikePattern(manyDashes, englishLanguageTag))
-        Assert.assertFalse(
-            OtpDetector.containsOtpLikePattern(consecutiveDashes, englishLanguageTag)
-        )
-        Assert.assertFalse(OtpDetector.containsOtpLikePattern(oopsAllDashes, englishLanguageTag))
+        expect.that(OtpDetector.containsOtpLikePattern(oneDash, englishLanguageTag)).isTrue()
+        expect.that(OtpDetector.containsOtpLikePattern(manyDashes, englishLanguageTag)).isTrue()
+        expect.that(OtpDetector.containsOtpLikePattern(consecutiveDashes, englishLanguageTag))
+            .isFalse()
+        expect.that(OtpDetector.containsOtpLikePattern(oopsAllDashes, englishLanguageTag)).isFalse()
     }
 
     @Test
@@ -209,38 +206,41 @@ class OtpDetectorTest {
         val otpWithDashesButInvalidDate = "34-58-30"
         val otpWithDashesButInvalidYear = "12-1-3089"
 
-        Assert.assertFalse(OtpDetector.containsOtpLikePattern(date, englishLanguageTag))
-        Assert.assertFalse(OtpDetector.containsOtpLikePattern(singleDigitDate, englishLanguageTag))
-        Assert.assertFalse(OtpDetector.containsOtpLikePattern(twoDigitYear, englishLanguageTag))
-        Assert.assertFalse(OtpDetector.containsOtpLikePattern(dateWithSlashes, englishLanguageTag))
-        Assert.assertFalse(
+        expect.that(OtpDetector.containsOtpLikePattern(date, englishLanguageTag)).isFalse()
+        expect.that(OtpDetector.containsOtpLikePattern(singleDigitDate, englishLanguageTag))
+            .isFalse()
+        expect.that(OtpDetector.containsOtpLikePattern(twoDigitYear, englishLanguageTag)).isFalse()
+        expect.that(OtpDetector.containsOtpLikePattern(dateWithSlashes, englishLanguageTag))
+            .isFalse()
+        expect.that(
             OtpDetector.containsOtpLikePattern(singleDigitDateWithSlashes, englishLanguageTag)
-        )
-        Assert.assertFalse(OtpDetector.containsOtpLikePattern(dateWithDots, englishLanguageTag))
-        Assert.assertFalse(
-            OtpDetector.containsOtpLikePattern(singleDigitDateWithDots, englishLanguageTag)
-        )
-        Assert.assertFalse(
+        ).isFalse()
+        expect.that(OtpDetector.containsOtpLikePattern(dateWithDots, englishLanguageTag)).isFalse()
+        expect.that(OtpDetector.containsOtpLikePattern(singleDigitDateWithDots, englishLanguageTag))
+            .isFalse()
+        expect.that(
             OtpDetector.containsOtpLikePattern(dateWithShortEnglishMonth, englishLanguageTag)
-        )
-        Assert.assertFalse(
+        ).isFalse()
+        expect.that(
             OtpDetector.containsOtpLikePattern(dateWithLongEnglishMonth, englishLanguageTag)
-        )
-        Assert.assertFalse(
+        ).isFalse()
+        expect.that(
             OtpDetector.containsOtpLikePattern(dateWithShortEnglishMonthComma, englishLanguageTag)
-        )
-        Assert.assertFalse(
+        ).isFalse()
+        expect.that(
             OtpDetector.containsOtpLikePattern(dateWithLongEnglishMonthComma, englishLanguageTag)
-        )
+        ).isFalse()
 
-        Assert.assertTrue(OtpDetector.containsOtpLikePattern(dateWithOtpAfter, englishLanguageTag))
-        Assert.assertTrue(OtpDetector.containsOtpLikePattern(dateWithOtpBefore, englishLanguageTag))
-        Assert.assertTrue(
+        expect.that(OtpDetector.containsOtpLikePattern(dateWithOtpAfter, englishLanguageTag))
+            .isTrue()
+        expect.that(OtpDetector.containsOtpLikePattern(dateWithOtpBefore, englishLanguageTag))
+            .isTrue()
+        expect.that(
             OtpDetector.containsOtpLikePattern(otpWithDashesButInvalidDate, englishLanguageTag)
-        )
-        Assert.assertTrue(
+        ).isTrue()
+        expect.that(
             OtpDetector.containsOtpLikePattern(otpWithDashesButInvalidYear, englishLanguageTag)
-        )
+        ).isTrue()
     }
 
     @Test
@@ -255,19 +255,18 @@ class OtpDetectorTest {
         val callNumber = "call 8888888"
         val callNumberWithDash = "dial 88-88-88"
 
-        Assert.assertFalse(OtpDetector.containsOtpLikePattern(parens, englishLanguageTag))
-        Assert.assertFalse(OtpDetector.containsOtpLikePattern(allSpaces, englishLanguageTag))
-        Assert.assertFalse(OtpDetector.containsOtpLikePattern(withDash, englishLanguageTag))
-        Assert.assertFalse(OtpDetector.containsOtpLikePattern(allDashes, englishLanguageTag))
-        Assert.assertFalse(
-            OtpDetector.containsOtpLikePattern(allDashesWithParen, englishLanguageTag)
-        )
-        Assert.assertFalse(OtpDetector.containsOtpLikePattern(shortFormDash, englishLanguageTag))
-        Assert.assertFalse(OtpDetector.containsOtpLikePattern(shortFormSpace, englishLanguageTag))
-        Assert.assertFalse(OtpDetector.containsOtpLikePattern(callNumber, englishLanguageTag))
-        Assert.assertFalse(
-            OtpDetector.containsOtpLikePattern(callNumberWithDash, englishLanguageTag)
-        )
+        expect.that(OtpDetector.containsOtpLikePattern(parens, englishLanguageTag)).isFalse()
+        expect.that(OtpDetector.containsOtpLikePattern(allSpaces, englishLanguageTag)).isFalse()
+        expect.that(OtpDetector.containsOtpLikePattern(withDash, englishLanguageTag)).isFalse()
+        expect.that(OtpDetector.containsOtpLikePattern(allDashes, englishLanguageTag)).isFalse()
+        expect.that(OtpDetector.containsOtpLikePattern(allDashesWithParen, englishLanguageTag))
+            .isFalse()
+        expect.that(OtpDetector.containsOtpLikePattern(shortFormDash, englishLanguageTag)).isFalse()
+        expect.that(OtpDetector.containsOtpLikePattern(shortFormSpace, englishLanguageTag))
+            .isFalse()
+        expect.that(OtpDetector.containsOtpLikePattern(callNumber, englishLanguageTag)).isFalse()
+        expect.that(OtpDetector.containsOtpLikePattern(callNumberWithDash, englishLanguageTag))
+            .isFalse()
     }
 
     @Test
@@ -279,67 +278,65 @@ class OtpDetectorTest {
         val poundSign = "£1000"
         val poundSignWithSpace = "£ 1000"
 
-        Assert.assertFalse(OtpDetector.containsOtpLikePattern(dollarSign, englishLanguageTag))
-        Assert.assertFalse(
-            OtpDetector.containsOtpLikePattern(dollarSignWithSpace, englishLanguageTag)
-        )
-        Assert.assertFalse(OtpDetector.containsOtpLikePattern(euroSign, englishLanguageTag))
-        Assert.assertFalse(
-            OtpDetector.containsOtpLikePattern(euroSignWithSpace, englishLanguageTag)
-        )
-        Assert.assertFalse(OtpDetector.containsOtpLikePattern(poundSign, englishLanguageTag))
-        Assert.assertFalse(
-            OtpDetector.containsOtpLikePattern(poundSignWithSpace, englishLanguageTag)
-        )
+        expect.that(OtpDetector.containsOtpLikePattern(dollarSign, englishLanguageTag)).isFalse()
+        expect.that(OtpDetector.containsOtpLikePattern(dollarSignWithSpace, englishLanguageTag))
+            .isFalse()
+        expect.that(OtpDetector.containsOtpLikePattern(euroSign, englishLanguageTag)).isFalse()
+        expect.that(OtpDetector.containsOtpLikePattern(euroSignWithSpace, englishLanguageTag))
+            .isFalse()
+        expect.that(OtpDetector.containsOtpLikePattern(poundSign, englishLanguageTag)).isFalse()
+        expect.that(OtpDetector.containsOtpLikePattern(poundSignWithSpace, englishLanguageTag))
+            .isFalse()
     }
 
     @Test
     fun containsOtpLikePattern_english_falsePositiveExclusion() {
         // OTP: [888-8888] falsePositives=[] finalOtpCandidate=[1234]
-        Assert.assertTrue(OtpDetector.containsOtp("Your OTP is 888-8888", englishLanguageTagList))
+        expect.that(OtpDetector.containsOtp("Your OTP is 888-8888", englishLanguageTagList))
+            .isTrue()
 
         // OTP: [1234, 888-8888] falsePositives=[(888) 888-8888] finalOtpCandidate=[1234]
-        Assert.assertTrue(
+        expect.that(
             OtpDetector.containsOtp(
                 "1234 is your OTP, call (888) 888-8888 for more info", englishLanguageTagList
             )
-        )
+        ).isTrue()
 
         // OTP: [888-8888] falsePositives=[(888) 888-8888] finalOtpCandidate=[]
-        Assert.assertFalse(
+        expect.that(
             OtpDetector.containsOtp(
                 "Your OTP can't be shared at this point, please call (888) 888-8888",
                 englishLanguageTagList
             )
-        )
+        ).isFalse()
 
         // OTP: [1234, 01-01-2001] falsePositives=[01-01-2001] finalOtpCandidate=[1234]
-        Assert.assertTrue(
+        expect.that(
             OtpDetector.containsOtp(
                 "Your OTP code is 1234 and this is sent on 01-01-2001", englishLanguageTagList
             )
-        )
+        ).isTrue()
 
         // OTP: [01-01-2001] falsePositives=[01-01-2001] finalOtpCandidate=[]
-        Assert.assertFalse(
+        expect.that(
             OtpDetector.containsOtp(
                 "Your OTP code is null and this is sent on 01-01-2001", englishLanguageTagList
             )
-        )
+        ).isFalse()
 
         // OTP: ["ending with 1234"] falsePositives=["ending with 1234"] finalOtpCandidate=[]
-        Assert.assertFalse(
+        expect.that(
             OtpDetector.containsOtp(
                 "Your transaction with credit card ending with 1234 is rejected.",
                 englishLanguageTagList
             )
-        )
+        ).isFalse()
     }
 
     @Test
     fun containsOtp_english_mustHaveNumber() {
         val noNums = "TEFHXES"
-        Assert.assertFalse(OtpDetector.containsOtp(noNums, englishLanguageTagList))
+        expect.that(OtpDetector.containsOtp(noNums, englishLanguageTagList)).isFalse()
     }
 
     @Test
@@ -367,7 +364,7 @@ class OtpDetectorTest {
             "Your OTP is ^123456",
         )
         for (invalidOtp in invalidStarts) {
-            Assert.assertFalse(OtpDetector.containsOtp(invalidOtp, englishLanguageTagList))
+            expect.that(OtpDetector.containsOtp(invalidOtp, englishLanguageTagList)).isFalse()
         }
     }
 
@@ -394,7 +391,7 @@ class OtpDetectorTest {
             "Your OTP is 123456^",
         )
         for (invalidOtp in invalidEnds) {
-            Assert.assertFalse(OtpDetector.containsOtp(invalidOtp, englishLanguageTagList))
+            expect.that(OtpDetector.containsOtp(invalidOtp, englishLanguageTagList)).isFalse()
         }
     }
 
@@ -440,7 +437,7 @@ class OtpDetectorTest {
             "Your OTP is (123456",
             "Your OTP is 123456)",
 
-            // Starting with a dash preceeded by a letter.
+            // Starting with a dash preceded by a letter.
             "Your OTP is XYZ-123456",
             "Your OTP is G-123456",
 
@@ -448,7 +445,7 @@ class OtpDetectorTest {
             "[Company]123456 is your OTP",
         )
         for (validOtp in validStartAndEnds) {
-            Assert.assertTrue(OtpDetector.containsOtp(validOtp, englishLanguageTagList))
+            expect.that(OtpDetector.containsOtp(validOtp, englishLanguageTagList)).isTrue()
         }
     }
 
@@ -465,26 +462,21 @@ class OtpDetectorTest {
         val multipleShortFpWithOtpBefore = "$otp $multipleShortFp"
         val multipleShortFpWithOtpAfter = "$otp $multipleShortFp"
         val multipleShortFpWithOtpBetween = "$shortFp $otp $shortFp"
-        Assert.assertFalse(OtpDetector.containsOtp(multipleLongFp, englishLanguageTagList))
-        Assert.assertFalse(OtpDetector.containsOtp(multipleShortFp, englishLanguageTagList))
-        Assert.assertTrue(
-            OtpDetector.containsOtp(multipleLongFpWithOtpBefore, englishLanguageTagList)
-        )
-        Assert.assertTrue(
-            OtpDetector.containsOtp(multipleLongFpWithOtpAfter, englishLanguageTagList)
-        )
-        Assert.assertTrue(
-            OtpDetector.containsOtp(multipleLongFpWithOtpBetween, englishLanguageTagList)
-        )
-        Assert.assertTrue(
-            OtpDetector.containsOtp(multipleShortFpWithOtpBefore, englishLanguageTagList)
-        )
-        Assert.assertTrue(
-            OtpDetector.containsOtp(multipleShortFpWithOtpAfter, englishLanguageTagList)
-        )
-        Assert.assertTrue(
-            OtpDetector.containsOtp(multipleShortFpWithOtpBetween, englishLanguageTagList)
-        )
+
+        expect.that(OtpDetector.containsOtp(multipleLongFp, englishLanguageTagList)).isFalse()
+        expect.that(OtpDetector.containsOtp(multipleShortFp, englishLanguageTagList)).isFalse()
+        expect.that(OtpDetector.containsOtp(multipleLongFpWithOtpBefore, englishLanguageTagList))
+            .isTrue()
+        expect.that(OtpDetector.containsOtp(multipleLongFpWithOtpAfter, englishLanguageTagList))
+            .isTrue()
+        expect.that(OtpDetector.containsOtp(multipleLongFpWithOtpBetween, englishLanguageTagList))
+            .isTrue()
+        expect.that(OtpDetector.containsOtp(multipleShortFpWithOtpBefore, englishLanguageTagList))
+            .isTrue()
+        expect.that(OtpDetector.containsOtp(multipleShortFpWithOtpAfter, englishLanguageTagList))
+            .isTrue()
+        expect.that(OtpDetector.containsOtp(multipleShortFpWithOtpBetween, englishLanguageTagList))
+            .isTrue()
     }
 
     @Test
@@ -498,7 +490,7 @@ class OtpDetectorTest {
             "Use code: 50OFF for a 50% off! Ref: 123456",
         )
         for (invalidOtp in invalidCodeKeywordContexts) {
-            Assert.assertFalse(OtpDetector.containsOtp(invalidOtp, englishLanguageTagList))
+            expect.that(OtpDetector.containsOtp(invalidOtp, englishLanguageTagList)).isFalse()
         }
     }
 
@@ -517,7 +509,7 @@ class OtpDetectorTest {
             "123456 is your code:",
         )
         for (validOtp in validCodeKeywordContexts) {
-            Assert.assertTrue(OtpDetector.containsOtp(validOtp, englishLanguageTagList))
+            expect.that(OtpDetector.containsOtp(validOtp, englishLanguageTagList)).isTrue()
         }
     }
 
@@ -547,31 +539,31 @@ class OtpDetectorTest {
         val codeInNextSentence = "context word: code. This sentence has the actual value of 434343"
         val codeInSentenceAfterNewline = "your code is \n 34343"
 
-        Assert.assertFalse(OtpDetector.containsOtp(englishFalsePositive, englishLanguageTagList))
+        expect.that(OtpDetector.containsOtp(englishFalsePositive, englishLanguageTagList)).isFalse()
         for (context in englishContextWords) {
             val englishTruePositive = "$context $englishFalsePositive"
-            Assert.assertTrue(OtpDetector.containsOtp(englishTruePositive, englishLanguageTagList))
+            expect.that(OtpDetector.containsOtp(englishTruePositive, englishLanguageTagList))
+                .isTrue()
         }
         for (context in englishContextWordsCase) {
             val englishTruePositive = "$context $englishFalsePositive"
-            Assert.assertTrue(OtpDetector.containsOtp(englishTruePositive, englishLanguageTagList))
+            expect.that(OtpDetector.containsOtp(englishTruePositive, englishLanguageTagList))
+                .isTrue()
         }
         for (falseContext in englishContextSubstrings) {
             val anotherFalsePositive = "$falseContext $englishFalsePositive"
-            Assert.assertFalse(
-                OtpDetector.containsOtp(anotherFalsePositive, englishLanguageTagList)
-            )
+            expect.that(OtpDetector.containsOtp(anotherFalsePositive, englishLanguageTagList))
+                .isFalse()
         }
-        Assert.assertTrue(OtpDetector.containsOtp(codeInNextSentence, englishLanguageTagList))
-        Assert.assertTrue(
-            OtpDetector.containsOtp(codeInSentenceAfterNewline, englishLanguageTagList)
-        )
+        expect.that(OtpDetector.containsOtp(codeInNextSentence, englishLanguageTagList)).isTrue()
+        expect.that(OtpDetector.containsOtp(codeInSentenceAfterNewline, englishLanguageTagList))
+            .isTrue()
     }
 
     @Test
     fun containsOtp_english_nonEnglishFalse() {
         val textWithOtp = "1234 是您的一次性代碼" // 1234 is your one time code
-        Assert.assertFalse(OtpDetector.containsOtp(textWithOtp, englishLanguageTagList))
+        expect.that(OtpDetector.containsOtp(textWithOtp, englishLanguageTagList)).isFalse()
     }
 
     @Test
@@ -585,7 +577,7 @@ class OtpDetectorTest {
             "[국제발신]649640는귀하의 Shopping OTP입니다.",
         )
         for (message in messagesWithOtp) {
-            Assert.assertTrue(OtpDetector.containsOtp(message, koreanLanguageTagList))
+            expect.that(OtpDetector.containsOtp(message, koreanLanguageTagList)).isTrue()
         }
     }
 
@@ -598,18 +590,18 @@ class OtpDetectorTest {
             "- 결제일시 : 2024. 12. 18. 16:26", // Date
         )
         for (message in messagesWithoutOtp) {
-            Assert.assertFalse(OtpDetector.containsOtp(message, koreanLanguageTagList))
+            expect.that(OtpDetector.containsOtp(message, koreanLanguageTagList)).isFalse()
         }
 
         // Avoid common false positives
         val validContextWord = "승인 번호"
         for (message in messagesWithoutOtp) {
-            Assert.assertFalse(
+            expect.that(
                 OtpDetector.containsOtp("$validContextWord $message", koreanLanguageTagList)
-            )
-            Assert.assertFalse(
+            ).isFalse()
+            expect.that(
                 OtpDetector.containsOtp("$message $validContextWord", koreanLanguageTagList)
-            )
+            ).isFalse()
         }
     }
 
@@ -622,7 +614,7 @@ class OtpDetectorTest {
             "No compartas el codigo con nadie\nTu codigo de WhatsApp es: 203-502", // with dash
         )
         for (message in messagesWithOtp) {
-            Assert.assertTrue(OtpDetector.containsOtp(message, spanishLanguageTagList))
+            expect.that(OtpDetector.containsOtp(message, spanishLanguageTagList)).isTrue()
         }
     }
 
@@ -641,19 +633,19 @@ class OtpDetectorTest {
             "Su solicitud ha sido preaprobada con un limite disponible hasta \$26800.",
         )
         for (message in messagesWithoutOtp) {
-            Assert.assertFalse(OtpDetector.containsOtp(message, spanishLanguageTagList))
+            expect.that(OtpDetector.containsOtp(message, spanishLanguageTagList)).isFalse()
         }
 
         // containsOtp should return false, even when strong context word is present
         // because it matches the false positive patterns.
         val validContextWord = "otp"
         for (message in messagesWithoutOtp) {
-            Assert.assertFalse(
+            expect.that(
                 OtpDetector.containsOtp("$validContextWord $message", spanishLanguageTagList)
-            )
-            Assert.assertFalse(
+            ).isFalse()
+            expect.that(
                 OtpDetector.containsOtp("$message $validContextWord", spanishLanguageTagList)
-            )
+            ).isFalse()
         }
     }
 
@@ -669,26 +661,26 @@ class OtpDetectorTest {
             "para autenticar", // to authenticate
         )
         for (targetWord in targetWords) {
-            Assert.assertFalse(
-                "should not match target words when context words are not present",
-                OtpDetector.containsOtp("$targetWord $otp", spanishLanguageTagList),
-            )
+            expect.withMessage("should not match target words when context words are not present")
+                .that(OtpDetector.containsOtp("$targetWord $otp", spanishLanguageTagList))
+                .isFalse()
         }
         for (contextWord in contextWords) {
-            Assert.assertFalse(
-                "should not match context words when target words are not present",
-                OtpDetector.containsOtp("$otp $contextWord", spanishLanguageTagList),
-            )
+            expect.withMessage("should not match context words when target words are not present")
+                .that(OtpDetector.containsOtp("$otp $contextWord", spanishLanguageTagList))
+                .isFalse()
         }
         for (targetWord in targetWords) {
             for (contextWord in contextWords) {
-                Assert.assertTrue(
-                    "should match when both the target word and the context word are present",
-                    OtpDetector.containsOtp(
-                        "$targetWord $otp $contextWord",
-                        spanishLanguageTagList,
-                    ),
+                expect.withMessage(
+                    "should match when both the target word and the context word are present"
                 )
+                    .that(
+                        OtpDetector.containsOtp(
+                            "$targetWord $otp $contextWord",
+                            spanishLanguageTagList
+                        )
+                    ).isTrue()
             }
         }
     }
@@ -703,7 +695,7 @@ class OtpDetectorTest {
             "314-617 adalah kode verifikasi anda." // with dash
         )
         for (message in messagesWithOtp) {
-            Assert.assertTrue(OtpDetector.containsOtp(message, bahasaLanguageTagList))
+            expect.that(OtpDetector.containsOtp(message, bahasaLanguageTagList)).isTrue()
         }
     }
 
@@ -720,19 +712,19 @@ class OtpDetectorTest {
             "Masa aktif Anda akan berakhir pada 31/03/2025.",
         )
         for (message in messagesWithoutOtp) {
-            Assert.assertFalse(OtpDetector.containsOtp(message, bahasaLanguageTagList))
+            expect.that(OtpDetector.containsOtp(message, bahasaLanguageTagList)).isFalse()
         }
 
         // containsOtp should return false, even when strong context word is present
         // because it matches the false positive patterns.
         val validContextWord = "otp"
         for (message in messagesWithoutOtp) {
-            Assert.assertFalse(
+            expect.that(
                 OtpDetector.containsOtp("$validContextWord $message", bahasaLanguageTagList)
-            )
-            Assert.assertFalse(
+            ).isFalse()
+            expect.that(
                 OtpDetector.containsOtp("$message $validContextWord", bahasaLanguageTagList)
-            )
+            ).isFalse()
         }
     }
 
@@ -746,7 +738,7 @@ class OtpDetectorTest {
             "お客様の6桁のコードは123456です" // no space between numbers and characters
         )
         for (message in messagesWithOtp) {
-            Assert.assertTrue(OtpDetector.containsOtp(message, japaneseLanguageTagList))
+            expect.that(OtpDetector.containsOtp(message, japaneseLanguageTagList)).isTrue()
         }
     }
 
@@ -765,19 +757,19 @@ class OtpDetectorTest {
             "請求書番号【1555-4001-29】",
         )
         for (message in messagesWithoutOtp) {
-            Assert.assertFalse(OtpDetector.containsOtp(message, japaneseLanguageTagList))
+            expect.that(OtpDetector.containsOtp(message, japaneseLanguageTagList)).isFalse()
         }
 
         // containsOtp should return false, even when strong context word is present
         // because it matches the false positive patterns.
         val validContextWord = "otp"
         for (message in messagesWithoutOtp) {
-            Assert.assertFalse(
+            expect.that(
                 OtpDetector.containsOtp("$validContextWord $message", japaneseLanguageTagList)
-            )
-            Assert.assertFalse(
+            ).isFalse()
+            expect.that(
                 OtpDetector.containsOtp("$message $validContextWord", japaneseLanguageTagList)
-            )
+            ).isFalse()
         }
     }
 
@@ -793,26 +785,27 @@ class OtpDetectorTest {
             "有効期限", // expiration date
         )
         for (targetWord in targetWords) {
-            Assert.assertFalse(
-                "should not match target words when context words are not present",
-                OtpDetector.containsOtp("$targetWord $otp", japaneseLanguageTagList),
-            )
+            expect.withMessage("should not match target words when context words are not present")
+                .that(OtpDetector.containsOtp("$targetWord $otp", japaneseLanguageTagList))
+                .isFalse()
         }
         for (contextWord in contextWords) {
-            Assert.assertFalse(
-                "should not match context words when target words are not present",
-                OtpDetector.containsOtp("$otp $contextWord", japaneseLanguageTagList),
-            )
+            expect.withMessage("should not match context words when target words are not present")
+                .that(OtpDetector.containsOtp("$otp $contextWord", japaneseLanguageTagList))
+                .isFalse()
         }
         for (targetWord in targetWords) {
             for (contextWord in contextWords) {
-                Assert.assertTrue(
-                    "should match when both the target word and the context word are present",
-                    OtpDetector.containsOtp(
-                        "$targetWord $otp $contextWord",
-                        japaneseLanguageTagList,
-                    ),
+                expect.withMessage(
+                    "should match when both the target word and the context word are present"
                 )
+                    .that(
+                        OtpDetector.containsOtp(
+                            "$targetWord $otp $contextWord",
+                            japaneseLanguageTagList
+                        )
+                    )
+                    .isTrue()
             }
         }
     }
@@ -826,7 +819,7 @@ class OtpDetectorTest {
             "Verifizierungscode: 126-544. Nie weitergeben", // with dash
         )
         for (message in messagesWithOtp) {
-            Assert.assertTrue(OtpDetector.containsOtp(message, germanLanguageTagList))
+            expect.that(OtpDetector.containsOtp(message, germanLanguageTagList)).isTrue()
         }
     }
 
@@ -847,19 +840,19 @@ class OtpDetectorTest {
             "DHL Express 1232033773 wird HEUTE bis Tagesende zugestellt.",
         )
         for (message in messagesWithoutOtp) {
-            Assert.assertFalse(OtpDetector.containsOtp(message, germanLanguageTagList))
+            expect.that(OtpDetector.containsOtp(message, germanLanguageTagList)).isFalse()
         }
 
         // containsOtp should return false, even when strong context word is present
         // because it matches the false positive patterns.
         val validContextWord = "otp"
         for (message in messagesWithoutOtp) {
-            Assert.assertFalse(
+            expect.that(
                 OtpDetector.containsOtp("$validContextWord $message", germanLanguageTagList)
-            )
-            Assert.assertFalse(
+            ).isFalse()
+            expect.that(
                 OtpDetector.containsOtp("$message $validContextWord", germanLanguageTagList)
-            )
+            ).isFalse()
         }
     }
 
@@ -875,26 +868,26 @@ class OtpDetectorTest {
             "Er Ist 5 Minuten gültig.", // It's valid for 5 minutes.
         )
         for (targetWord in targetWords) {
-            Assert.assertFalse(
-                "should not match target words when context words are not present",
-                OtpDetector.containsOtp("$targetWord $otp", germanLanguageTagList),
-            )
+            expect.withMessage("should not match target words when context words are not present")
+                .that(OtpDetector.containsOtp("$targetWord $otp", germanLanguageTagList))
+                .isFalse()
         }
         for (contextWord in contextWords) {
-            Assert.assertFalse(
-                "should not match context words when target words are not present",
-                OtpDetector.containsOtp("$otp $contextWord", germanLanguageTagList),
-            )
+            expect.withMessage("should not match context words when target words are not present")
+                .that(OtpDetector.containsOtp("$otp $contextWord", germanLanguageTagList))
+                .isFalse()
         }
         for (targetWord in targetWords) {
             for (contextWord in contextWords) {
-                Assert.assertTrue(
-                    "should match when both the target word and the context word are present",
-                    OtpDetector.containsOtp(
-                        "$targetWord $otp $contextWord",
-                        germanLanguageTagList,
-                    ),
+                expect.withMessage(
+                    "should match when both the target word and the context word are present"
                 )
+                    .that(
+                        OtpDetector.containsOtp(
+                            "$targetWord $otp $contextWord",
+                            germanLanguageTagList
+                        )
+                    ).isTrue()
             }
         }
     }
@@ -907,9 +900,9 @@ class OtpDetectorTest {
         )
         for (validOtp in validLanguageAgnosticOtp) {
             // When an unsupported language tag is provided.
-            Assert.assertTrue(OtpDetector.containsOtp(validOtp, listOf("some-unsupported-lang")))
+            expect.that(OtpDetector.containsOtp(validOtp, listOf("some-unsupported-lang"))).isTrue()
             // When no language tag is provided.
-            Assert.assertTrue(OtpDetector.containsOtp(validOtp, listOf()))
+            expect.that(OtpDetector.containsOtp(validOtp, listOf())).isTrue()
         }
 
         val invalidLanguageAgnosticOtp = listOf(
@@ -919,8 +912,9 @@ class OtpDetectorTest {
             "[Web발신]\n<#>KR증권 인증번호 [789012]을 입력해주세요.",
         )
         for (invalidOtp in invalidLanguageAgnosticOtp) {
-            Assert.assertFalse(OtpDetector.containsOtp(invalidOtp, listOf("some-unsupported-lang")))
-            Assert.assertFalse(OtpDetector.containsOtp(invalidOtp, listOf()))
+            expect.that(OtpDetector.containsOtp(invalidOtp, listOf("some-unsupported-lang")))
+                .isFalse()
+            expect.that(OtpDetector.containsOtp(invalidOtp, listOf())).isFalse()
         }
     }
 }
