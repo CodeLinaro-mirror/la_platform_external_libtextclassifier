@@ -1,0 +1,108 @@
+package com.android.textclassifier.otpconfig;
+
+import android.icu.util.ULocale;
+import androidx.annotation.Nullable;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+public final class OtpMatcherLanguageConfig {
+
+    private static final int PATTERN_FLAGS = Pattern.DOTALL | Pattern.CASE_INSENSITIVE | Pattern.MULTILINE;
+    private static final Map<String, OtpMatcherLanguageConfig> CONFIG_MAP = new HashMap<>();
+
+    private static final OtpMatcherLanguageConfig ENGLISH = new OtpMatcherLanguageConfig(
+            ULocale.ENGLISH.toLanguageTag(),
+            EnglishOtpPattern.OTP_PATTERN,
+            EnglishOtpPattern.FALSE_POSITIVE_PATTERN,
+            EnglishOtpPattern.CONTEXT_WORDS_PATTERNS,
+            /* isSpaceDelimitedLanguage= */ true
+    );
+
+    private static final OtpMatcherLanguageConfig KOREAN = new OtpMatcherLanguageConfig(
+            ULocale.KOREAN.toLanguageTag(),
+            KoreanOtpPattern.OTP_PATTERN,
+            KoreanOtpPattern.FALSE_POSITIVE_PATTERN,
+            KoreanOtpPattern.CONTEXT_WORDS_PATTERNS,
+            /* isSpaceDelimitedLanguage= */ false
+    );
+
+    static {
+        CONFIG_MAP.put(ENGLISH.languageTag, ENGLISH);
+        CONFIG_MAP.put(KOREAN.languageTag, KOREAN);
+    }
+
+    private final String languageTag;
+    private final ThreadLocal<Matcher> otpMatcher;
+    private final ThreadLocal<Matcher> falsePositiveMatcher;
+    private final ThreadLocal<Matcher> contextWordsMatcher;
+
+    private OtpMatcherLanguageConfig(
+            String languageTag,
+            String otpPatternStr,
+            String falsePositivePatternStr,
+            String[] contextWordsPatterns,
+            boolean isSpaceDelimitedLanguage) {
+        this.languageTag = languageTag;
+
+        this.otpMatcher = createMatcher(otpPatternStr);
+        this.falsePositiveMatcher = createMatcher(falsePositivePatternStr);
+        this.contextWordsMatcher =
+                createDictionaryMatcher(contextWordsPatterns, isSpaceDelimitedLanguage);
+    }
+
+    /**
+     * Call this method in the constructor to compile the Pattern once, but creates a Matcher per thread.
+     */
+    private static ThreadLocal<Matcher> createMatcher(String patternStr) {
+        Pattern pattern = Pattern.compile(patternStr, PATTERN_FLAGS);
+        return ThreadLocal.withInitial(() -> pattern.matcher(""));
+    }
+
+    /**
+     * Creates a regular expression to match any of a series of individual words regexes.
+     */
+    private static ThreadLocal<Matcher> createDictionaryMatcher(
+            String[] words, boolean isSpaceDelimitedLanguage) {
+        StringBuilder regex = new StringBuilder("(");
+        for (int i = 0; i < words.length; i++) {
+            if (isSpaceDelimitedLanguage) {
+                String boundedWord = "\\b" + words[i] + "\\b";
+                regex.append(boundedWord);
+            } else {
+                regex.append(words[i]);
+            }
+            if (i != words.length - 1) {
+                regex.append("|");
+            }
+        }
+        regex.append(")");
+        return createMatcher(regex.toString());
+    }
+
+    public String getLanguageTag() {
+        return languageTag;
+    }
+
+    public ThreadLocal<Matcher> getOtpMatcher() {
+        return otpMatcher;
+    }
+
+    public ThreadLocal<Matcher> getFalsePositiveMatcher() {
+        return falsePositiveMatcher;
+    }
+
+    public ThreadLocal<Matcher> getContextWordsMatcher() {
+        return contextWordsMatcher;
+    }
+
+    @Nullable
+    public static OtpMatcherLanguageConfig fromLanguageTag(String languageTag) {
+        if (languageTag == null) {
+            return null;
+        }
+        return CONFIG_MAP.getOrDefault(languageTag, null);
+    }
+}
