@@ -116,7 +116,7 @@ final class EnglishOtpPattern {
      * A list of regular expressions representing words found in an OTP context (non-case-sensitive)
      * Note: TAN is short for Transaction Authentication Number
      */
-    static final String[] CONTEXT_WORDS_PATTERNS = new String[]{
+    static final String[] STRONG_CONTEXT_WORDS_PATTERNS = new String[]{
             "pin",
             "pass[-\\s]?(?:code|word)",
             "TAN",
