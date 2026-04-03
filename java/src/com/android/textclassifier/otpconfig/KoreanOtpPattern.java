@@ -17,7 +17,7 @@ final class KoreanOtpPattern {
     /**
      * A list of regular expressions representing words found in an OTP context.
      */
-    static final String[] CONTEXT_WORDS_PATTERNS = new String[]{
+    static final String[] STRONG_CONTEXT_WORDS_PATTERNS = new String[]{
             "(?:인증|비밀|승인)\\s?번호",
             "(?:인증|보안|확인)\\s?코드",
             "otp",

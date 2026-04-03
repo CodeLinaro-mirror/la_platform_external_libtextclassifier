@@ -24,7 +24,7 @@ public final class OtpMatcherLanguageConfig {
             ULocale.ENGLISH.toLanguageTag(),
             EnglishOtpPattern.OTP_PATTERN,
             EnglishOtpPattern.FALSE_POSITIVE_PATTERN,
-            EnglishOtpPattern.CONTEXT_WORDS_PATTERNS,
+            EnglishOtpPattern.STRONG_CONTEXT_WORDS_PATTERNS,
             /* dependentTargetWordsPatterns= */ null,
             /* dependentContextWordsPatterns= */ null,
             /* isSpaceDelimitedLanguage= */ true
@@ -34,7 +34,7 @@ public final class OtpMatcherLanguageConfig {
             ULocale.KOREAN.toLanguageTag(),
             KoreanOtpPattern.OTP_PATTERN,
             KoreanOtpPattern.FALSE_POSITIVE_PATTERN,
-            KoreanOtpPattern.CONTEXT_WORDS_PATTERNS,
+            KoreanOtpPattern.STRONG_CONTEXT_WORDS_PATTERNS,
             /* dependentTargetWordsPatterns= */ null,
             /* dependentContextWordsPatterns= */ null,
             /* isSpaceDelimitedLanguage= */ false
@@ -54,7 +54,7 @@ public final class OtpMatcherLanguageConfig {
             BAHASA_LANGUAGE_TAG,
             BahasaOtpPattern.OTP_PATTERN,
             BahasaOtpPattern.FALSE_POSITIVE_PATTERN,
-            BahasaOtpPattern.CONTEXT_WORDS_PATTERNS,
+            BahasaOtpPattern.STRONG_CONTEXT_WORDS_PATTERNS,
             /* dependentTargetWordsPatterns= */ null,
             /* dependentContextWordsPatterns= */ null,
             /* isSpaceDelimitedLanguage= */ true

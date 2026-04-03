@@ -16,7 +16,7 @@ final class BahasaOtpPattern {
     /**
      * A list of regular expressions representing words found in an OTP context.
      */
-    static final String[] CONTEXT_WORDS_PATTERNS = new String[]{
+    static final String[] STRONG_CONTEXT_WORDS_PATTERNS = new String[]{
             "otp",
             "one\\stime\\spassword",
             "verifikasi\\skode",
