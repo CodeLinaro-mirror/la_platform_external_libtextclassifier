@@ -73,6 +73,9 @@ android_test {
         "TextClassifierCoverageLib",
         "androidx.work_work-testing",
         "TextClassifierServiceTestingLib",
+        "truth",
+        "TestParameterInjector",
+        "kotlin-reflect",
     ],
 
     jni_libs: [
