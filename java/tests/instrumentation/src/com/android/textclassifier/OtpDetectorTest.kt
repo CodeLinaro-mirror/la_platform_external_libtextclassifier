@@ -495,23 +495,22 @@ class OtpDetectorTest {
     fun containsOtp_english_englishSpecificRegex() {
         val englishFalsePositive = "This is a false positive 4543"
         val englishContextWords = listOf(
-            "login",
-            "log in",
+            "login code",
+            "log in code",
             "2fa",
-            "authenticate",
-            "auth",
-            "authentication",
+            "authentication code",
+            "confirmation pin",
             "tan",
-            "password",
-            "passcode",
+            "one-time password",
+            "one time password",
+            "security passcode",
             "two factor",
             "two-factor",
             "2factor",
             "2 factor",
-            "pin",
-            "one time",
+            "secret pin",
         )
-        val englishContextWordsCase = listOf("LOGIN", "logIn", "LoGiN")
+        val englishContextWordsCase = listOf("LOGIN code", "logIn code", "LoGiN code")
         // Strings with a context word somewhere in the substring
         val englishContextSubstrings = listOf("pins", "gaping", "backspin")
         val codeInNextSentence = "context word: code. This sentence has the actual value of 434343"

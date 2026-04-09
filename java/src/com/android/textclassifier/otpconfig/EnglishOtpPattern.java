@@ -117,22 +117,26 @@ final class EnglishOtpPattern {
      * Note: TAN is short for Transaction Authentication Number
      */
     static final String[] STRONG_CONTEXT_WORDS_PATTERNS = new String[]{
-            "pin",
-            "pass[-\\s]?(?:code|word)",
-            "TAN",
+            "tan",
             "otp",
             "2fa",
             "(?:two|2)[-\\s]?factor",
-            "log[-\\s]?in",
-            "auth(?:enticat(?:e|ion))?",
+            "log[-\\s]?in[-\\s]?code",
+            "authentication[-\\s]?code",
+            "secret[-\\s]?(code|pin|key)",
+            "verification[-\\s]?(code|pin|number)",
+            "one[-\\s]?time[-\\s]?(password|passkey|passcode|key|token|pin|code|mpin|verification)",
+            "access[-\\s]?code",
+            "validatation[-\\s]?code",
+            "(reset|confirmation|secure|security)[-\\s]?(code|pin|passcode)",
+            "(?:activation|authorization|identification|setup)\\scode",
             // Match 'code' word that is not followed by alphanumerics, because they tend to be
             // vouchers or promo code (e.g., code 743a, or code:bzy6)
             "code(?!:?\\s?(?:[a-zA-Z]{1,10}\\d|\\d{1,10}[a-zA-Z]))",
-            "secret",
-            "verif(?:y|ication)",
-            "one[-\\s]?time",
-            "access",
-            "validat(?:e|ion)",
+            "your\\scode\\sfor",
+            "here\\sis\\syour\\s.{1,20}(?:pin|code)",
+            "your\\s.{1,20}(?:pin|code)(?:\\sis|:)\\s?(?:\\d{4,8}|\\d{3}[\\s-]\\d{3})",
+            "(?:\\d{4,8}|\\d{3}[\\s-]\\d{3})\\sis\\syour\\s.{1,20}code",
     };
 
     private EnglishOtpPattern() {

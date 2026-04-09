@@ -86,9 +86,10 @@ class OtpMatcherLanguageConfigTest {
         expect.that(matcher.reset("TAN").find()).isTrue() // Transaction Authentication Number
         expect.that(matcher.reset("one-time passcode").find()).isTrue()
         expect.that(matcher.reset("two factor authentication").find()).isTrue()
-        expect.that(matcher.reset("verify your identity").find()).isTrue()
-        expect.that(matcher.reset("verification code").find()).isTrue()
-        expect.that(matcher.reset("enter your pin").find()).isTrue()
+        expect.that(matcher.reset("identification code").find()).isTrue()
+        expect.that(matcher.reset("verification pin").find()).isTrue()
+        expect.that(matcher.reset("Here is your Google code").find()).isTrue()
+        expect.that(matcher.reset("Your Google PIN is 1234").find()).isTrue()
 
         expect.that(matcher.reset("hello").find()).isFalse()
         // Potentially voucher codes
