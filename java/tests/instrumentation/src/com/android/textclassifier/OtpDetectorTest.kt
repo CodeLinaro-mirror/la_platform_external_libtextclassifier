@@ -65,6 +65,9 @@ class OtpDetectorTest {
     private val germanLanguageTag = ULocale.GERMAN.toLanguageTag()
     private val germanLanguageTagList = listOf(germanLanguageTag)
 
+    private val frenchLanguageTag = ULocale.FRENCH.toLanguageTag()
+    private val frenchLanguageTagList = listOf(frenchLanguageTag)
+
     private lateinit var context: Context
     private lateinit var deviceConfig: TestingDeviceConfig
     private lateinit var settings: TextClassifierSettings
@@ -809,6 +812,96 @@ class OtpDetectorTest {
         expect.withMessage("should match when both target and context words are present")
             .that(OtpDetector.containsOtp("$targetWord $otp $contextWord", germanLanguageTagList))
             .isTrue()
+    }
+
+    @Test
+    fun containsOtp_french_detectsOtpWithValidContextWord(
+        @TestParameter(
+            "187111 est votre de code de verification.",
+            "428950 est votre code de sécurité. Ne partagez pas ce code.", // accented keywords
+            "Voici votre numéro de validation : 1734", // minimum 4 digits
+            "G-123456 : votre code de validation Google", // prefixed
+            "849 126 est votre code Instagram. Ne le partagez pas.", // with space
+            "123-456 est votre code d'authentification FDJ", // with dash
+        ) message: String
+    ) {
+        expect.that(OtpDetector.containsOtp(message, frenchLanguageTagList)).isTrue()
+    }
+
+    @Test
+    fun containsOtp_french_doesNotDetectNonOtp(
+        @TestParameter(
+            // Date
+            "RDV au Medipole est confirmé le 28/03/2023 à 13h30",
+            "jusqu'au 29 octobre 2023.",
+            "le courrier suivi numéro 86501320710685 vous sera distribué à partir du 24-04-2025",
+            // Currency
+            "facturé 0,01€/Mo en France métropolitaine et 0,00216€/Mo en Europe/DOM",
+            // URL
+            "en cliquant sur ce lien : https://suivi.ima.eu/?token=4895282922943255756-MK",
+            // SMS unsubscribe number
+            "STOP au 36184",
+            "stop 21610",
+        ) message: String
+    ) {
+        expect.that(OtpDetector.containsOtp(message, frenchLanguageTagList)).isFalse()
+
+        // containsOtp should return false, even when strong context word is present
+        // because it matches the false positive patterns.
+        val validContextWord = "otp"
+        expect.that(OtpDetector.containsOtp("$validContextWord $message", frenchLanguageTagList))
+            .isFalse()
+        expect.that(OtpDetector.containsOtp("$message $validContextWord", frenchLanguageTagList))
+            .isFalse()
+    }
+
+    @Test
+    fun containsOtp_french_detectsCooccurrenceContextWords() {
+        expect.that(
+            OtpDetector.containsOtp(
+                "Bienvenue sur Yoomum! Ton code à saisir pour finaliser ton inscription 874721",
+                frenchLanguageTagList
+            )
+        )
+            .isTrue()
+
+        expect.that(
+            OtpDetector.containsOtp(
+                "441328  Utilisez ce code pour votre Espace client. Il expirera dans 5 minutes.",
+                frenchLanguageTagList
+            )
+        )
+            .isTrue()
+
+        expect.that(
+            OtpDetector.containsOtp(
+                "849 126 est votre code Instagram. Ne le partagez pas.",
+                frenchLanguageTagList
+            )
+        )
+            .isTrue()
+
+
+        expect.that(
+            OtpDetector.containsOtp(
+                "Le code pour valider votre achat de 0,00 EUR sur le site Doctolib est 28428123.",
+                frenchLanguageTagList
+            )
+        )
+            .isTrue()
+
+        // The word code alone is not sufficient to be considered an OTP message.
+        expect.that(
+            OtpDetector.containsOtp("Voici votre code parrain 2079465-X", frenchLanguageTagList)
+        )
+            .isFalse()
+        expect.that(
+            OtpDetector.containsOtp(
+                "Votre code: A1-9355. Votre point de retrait se situe ici",
+                frenchLanguageTagList
+            )
+        )
+            .isFalse()
     }
 
     @Test

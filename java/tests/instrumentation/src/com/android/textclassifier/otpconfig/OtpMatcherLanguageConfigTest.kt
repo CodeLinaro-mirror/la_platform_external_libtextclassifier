@@ -482,6 +482,87 @@ class OtpMatcherLanguageConfigTest {
     }
 
     @Test
+    fun fromLanguageTag_french_matchesOtpPatterns() {
+        val config = OtpMatcherLanguageConfig.fromLanguageTag(ULocale.FRENCH.toLanguageTag())!!
+        val matcher = config.otpMatcher.get()!!
+
+        expect.that(getAllMatches("428950 est votre code de sécurité.", matcher))
+            .containsExactly("428950")
+        expect.that(getAllMatches("Voici votre numéro de validation : 1734", matcher))
+            .containsExactly("1734")
+        expect.that(getAllMatches("123-456 est votre code d'authentification", matcher))
+            .containsExactly("123-456")
+        expect.that(getAllMatches("849 126 est votre code Instagram.", matcher))
+            .containsExactly("849 126")
+
+        // Too short (at least 4 digits for French)
+        matcher.reset("Pour les 200 premiers clients")
+        expect.that(matcher.find()).isFalse()
+
+        // Too long
+        matcher.reset("En cas d'indisponibilité, merci de nous appeler au 0352100810")
+        expect.that(matcher.find()).isFalse()
+    }
+
+    @Test
+    fun fromLanguageTag_french_matchesFalsePositivePatterns() {
+        val config = OtpMatcherLanguageConfig.fromLanguageTag(ULocale.FRENCH.toLanguageTag())!!
+        val matcher = config.falsePositiveMatcher.get()!!
+
+        // Date-like patterns
+        expect.that(
+            getAllMatches("RDV au Medipole est confirmé le 28/03/2023 à 13h30", matcher)
+        ).containsExactly("28/03/2023")
+        expect.that(getAllMatches("vous sera distribué à partir du 24-04-2025", matcher))
+            .containsExactly("24-04-2025")
+        expect.that(getAllMatches("du 27 décembre 2024 au 7 janvier 2025.", matcher))
+            .containsExactly("décembre 2024", "janvier 2025")
+
+        // Currency-like patterns
+        expect.that(
+            getAllMatches("vous propose une nouvelle étude de 15 jours indemnisée 3000€.", matcher)
+        )
+            .containsExactly("3000€")
+
+        // Query string-like patterns
+        expect.that(getAllMatches("www.mondialrelay.fr/s/?m=F3&e=92505864", matcher))
+            .containsExactly("=92505864")
+
+        // SMS unsubscribe number
+        expect.that(getAllMatches("STOP au 36200", matcher)).containsExactly("STOP au 36200")
+    }
+
+    @Test
+    fun fromLanguageTag_french_matchesContextWordsPatterns() {
+        val config = OtpMatcherLanguageConfig.fromLanguageTag(ULocale.FRENCH.toLanguageTag())!!
+        val matcher = config.strongContextWordsMatcher.get()!!
+
+        // is your verification code
+        matcher.reset("est votre code de verification")
+        expect.that(matcher.find()).isTrue()
+
+        // is your security code
+        matcher.reset("est votre code de sécurité")
+        expect.that(matcher.find()).isTrue()
+
+        // is your authentication code
+        matcher.reset("est votre code d'authentification")
+        expect.that(matcher.find()).isTrue()
+
+        // Get an extra 20% off our SALE selection with the code
+        matcher.reset("-20% supplémentaires sur notre sélection SOLDES avec le code")
+        expect.that(matcher.find()).isFalse()
+
+        // offers you a new 15-day study with compensation of €3000.
+        matcher.reset("vous propose une nouvelle étude de 15 jours indemnisée 3000€.")
+        expect.that(matcher.find()).isFalse()
+
+        // Here is your referral code
+        matcher.reset("Voici votre code parrain 2079465-X")
+        expect.that(matcher.find()).isFalse()
+    }
+
+    @Test
     fun fromLanguageTag_unknown_returnNull() {
         val otpMatcherConfig = OtpMatcherLanguageConfig.fromLanguageTag("unknown")
         expect.that(otpMatcherConfig).isNull()

@@ -80,6 +80,16 @@ public final class OtpMatcherLanguageConfig {
             /* isSpaceDelimitedLanguage= */ true
     );
 
+    private static final OtpMatcherLanguageConfig FRENCH = new OtpMatcherLanguageConfig(
+            ULocale.FRENCH.toLanguageTag(),
+            FrenchOtpPattern.OTP_PATTERN,
+            FrenchOtpPattern.FALSE_POSITIVE_PATTERN,
+            FrenchOtpPattern.STRONG_CONTEXT_WORDS_PATTERNS,
+            FrenchOtpPattern.DEPENDENT_TARGET_WORDS_PATTERNS,
+            FrenchOtpPattern.DEPENDENT_CONTEXT_WORDS_PATTERNS,
+            /* isSpaceDelimitedLanguage= */ true
+    );
+
     static {
         CONFIG_MAP.put(ENGLISH.languageTag, ENGLISH);
         CONFIG_MAP.put(KOREAN.languageTag, KOREAN);
@@ -87,6 +97,7 @@ public final class OtpMatcherLanguageConfig {
         CONFIG_MAP.put(BAHASA.languageTag, BAHASA);
         CONFIG_MAP.put(JAPANESE.languageTag, JAPANESE);
         CONFIG_MAP.put(GERMAN.languageTag, GERMAN);
+        CONFIG_MAP.put(FRENCH.languageTag, FRENCH);
     }
 
     private final String languageTag;
