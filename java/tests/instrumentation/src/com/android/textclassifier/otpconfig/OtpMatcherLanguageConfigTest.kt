@@ -17,6 +17,8 @@ package com.android.textclassifier.otpconfig
 
 import android.icu.util.ULocale
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.google.common.collect.HashMultiset
+import com.google.common.collect.Multiset
 import com.google.common.truth.Expect
 import java.util.regex.Matcher
 import org.junit.Rule
@@ -563,13 +565,133 @@ class OtpMatcherLanguageConfigTest {
     }
 
     @Test
+    fun fromLanguageTag_italian_matchesOtpPatterns() {
+        val config = OtpMatcherLanguageConfig.fromLanguageTag(ULocale.ITALIAN.toLanguageTag())!!
+        val matcher = config.otpMatcher.get()!!
+
+        expect.that(
+            getAllMatches(
+                "Utilizza il codice 58132521 per associare il numero di telefono",
+                matcher
+            )
+        ).containsExactly("58132521")
+        expect.that(
+            getAllMatches(
+                "Per sottoscrizione del documento comunichi al suo Agente il codice: 5155", matcher
+            )
+        )
+            .containsExactly("5155")
+        expect.that(
+            getAllMatches(
+                "Autorizza una connessione open banking. Usa il codice: 514-314.", matcher
+            )
+        )
+            .containsExactly("514-314")
+        expect.that(getAllMatches("<#> 958 471 - codice di Instagram. Non condividere.", matcher))
+            .containsExactly("958 471")
+
+        // Too short (at least 4 digits for Italian)
+        matcher.reset("chiama o invia un SMS con \"Credito\" al 400.")
+        expect.that(matcher.find()).isFalse()
+
+        // Too long
+        matcher.reset("Il tuo numero membership è 93010105818729258.")
+        expect.that(matcher.find()).isFalse()
+    }
+
+    @Test
+    fun fromLanguageTag_italian_matchesFalsePositivePatterns() {
+        val config = OtpMatcherLanguageConfig.fromLanguageTag(ULocale.ITALIAN.toLanguageTag())!!
+        val matcher = config.falsePositiveMatcher.get()!!
+
+        // Date-like patterns
+        expect.that(
+            getAllMatches("Benvenuto! La tua utenza luce è attiva dal 01/09/2023", matcher)
+        ).containsExactly("01/09/2023")
+        expect.that(
+            getAllMatches(
+                "la spedizione F241D83225270 e' stata consegnata il giorno 31.12.2024 alle 14:35",
+                matcher
+            )
+        )
+            .containsExactly("31.12.2024")
+        expect.that(
+            getAllMatches("Conferma prenotazione TA0745-1 il 13-01-2022 ore 07:45-", matcher)
+        ).containsExactly("13-01-2022")
+        expect.that(
+            getAllMatches(
+                "Il tuo soggiorno dal giorno 18 feb 2022 al giorno 22 feb 2022 è confermato",
+                matcher
+            )
+        ).containsExactly("feb 2022", "feb 2022")
+
+        // Phone-like patterns
+        expect.that(
+            getAllMatches(
+                "è lieta di accoglierti il 02.08. alle 10:30, Bologna. Domande? 800 034 650",
+                matcher
+            )
+        )
+            .containsExactly("800 034 650")
+        expect.that(getAllMatches("Chiama il numero +1 (888) 908-7930", matcher))
+            .containsExactly("(888) 908-7930")
+        expect.that(getAllMatches("Per supporto puoi contattare l'800.300.701", matcher))
+            .containsExactly("800.300.701")
+
+        // Query string-like patterns
+        expect.that(
+            getAllMatches("http://segnalazioni.vodafone.it/l.php?u=12345678&p=0987543", matcher)
+        )
+            .containsExactly("=12345678", "=0987543")
+
+        // Currency-like patterns
+        expect.that(
+            getAllMatches(
+                "Sai che puoi risparmiare fino a €1550 sulla Vacanza Studio MLA?", matcher
+            )
+        ).containsExactly("€1550")
+    }
+
+    @Test
+    fun fromLanguageTag_italian_matchesContextWordsPatterns() {
+        val config = OtpMatcherLanguageConfig.fromLanguageTag(ULocale.ITALIAN.toLanguageTag())!!
+        val matcher = config.strongContextWordsMatcher.get()!!
+
+        // is your verification code
+        matcher.reset("Klarna: 103123 è il tuo codice di verifica.")
+        expect.that(matcher.find()).isTrue()
+
+        // recovery credential
+        matcher.reset("Recupero Credenziali: OTP=173030")
+        expect.that(matcher.find()).isTrue()
+
+        // is your one-time password. do not share it with anyone
+        matcher.reset("756786 è la tua password monouso di Amazon. Non condividerla con nessuno.")
+        expect.that(matcher.find()).isTrue()
+
+        // We have received your request for the gas service
+        matcher.reset(
+            "abbiamo ricevuto la sua richiesta per il servizio Gas CODICE PRATICA 000032065516"
+        )
+        expect.that(matcher.find()).isFalse()
+
+        // bring with you and share our tax code
+        matcher.reset("porta con te e diffondi il nostro codice fiscale 970 961 20 585.")
+        expect.that(matcher.find()).isFalse()
+
+        // You will be contacted by our reservations department
+        matcher.reset("Verrai contattato dal nostro servizio prenotazioni. Genertellife 800202090")
+        expect.that(matcher.find()).isFalse()
+    }
+
+    @Test
     fun fromLanguageTag_unknown_returnNull() {
         val otpMatcherConfig = OtpMatcherLanguageConfig.fromLanguageTag("unknown")
         expect.that(otpMatcherConfig).isNull()
     }
 
-    private fun getAllMatches(text: String, regex: Matcher): Set<String> {
-        val matches = mutableSetOf<String>()
+    private fun getAllMatches(text: String, regex: Matcher): Multiset<String> {
+        val matches = HashMultiset.create<String>()
         regex.reset(text)
         while (regex.find()) {
             matches.add(regex.group())

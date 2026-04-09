@@ -68,6 +68,9 @@ class OtpDetectorTest {
     private val frenchLanguageTag = ULocale.FRENCH.toLanguageTag()
     private val frenchLanguageTagList = listOf(frenchLanguageTag)
 
+    private val italianLanguageTag = ULocale.ITALIAN.toLanguageTag()
+    private val italianLanguageTagList = listOf(italianLanguageTag)
+
     private lateinit var context: Context
     private lateinit var deviceConfig: TestingDeviceConfig
     private lateinit var settings: TextClassifierSettings
@@ -899,6 +902,113 @@ class OtpDetectorTest {
             OtpDetector.containsOtp(
                 "Votre code: A1-9355. Votre point de retrait se situe ici",
                 frenchLanguageTagList
+            )
+        )
+            .isFalse()
+    }
+
+    @Test
+    fun containsOtp_italian_detectsOtpWithValidContextWord(
+        @TestParameter(
+            "Il tuo codice di verifica è 667543.",
+            "<#>Codice di verifica da copiare: 31246579913426", // up to 14 digits
+            "G-810429: codice di verifica Google. Non condividere.", // prefixed
+            "680 114 è il tuo codice di Instagram. Non condividerlo.", // with space
+            "Usa il codice: 514-314. Non condividerlo mai.", // with dash
+        ) message: String
+    ) {
+        expect.that(OtpDetector.containsOtp(message, italianLanguageTagList)).isTrue()
+    }
+
+    @Test
+    fun containsOtp_italian_doesNotDetectNonOtp(
+        @TestParameter(
+            // Date
+            "è stata confermata in data 04/08/2023 10:30:48",
+            "Conferma prenotazione TC1020-3 il 11-12-2021 ore 10:20",
+            "La spedizione 1UW17AH100073 e' stata consegnata in data 17.02.2024 alle ore 10:29:31",
+            "Questo buono è valido fino al 22 mag 2024",
+            // Phone
+            "chiama +1 (888) 908-7930 per bloccare automaticamente il tuo conto.",
+            "è lieta di accoglierti il 02.08. alle 10:30, Bologna. Domande? 800 034 650",
+            "Per supporto puoi contattare l'800.300.701",
+            // Currency
+            "e goditi il 300% fino a \n3000€ con il codice bonus WELCOME300",
+            // URL
+            "https://www.mobile-assistance.com/?tenant=ita&partnerid=9876543"
+        ) message: String
+    ) {
+        expect.that(OtpDetector.containsOtp(message, italianLanguageTagList)).isFalse()
+
+        // containsOtp should return false, even when strong context word is present
+        // because it matches the false positive patterns.
+        val validContextWord = "otp"
+        expect.that(OtpDetector.containsOtp("$validContextWord $message", italianLanguageTagList))
+            .isFalse()
+        expect.that(OtpDetector.containsOtp("$message $validContextWord", italianLanguageTagList))
+            .isFalse()
+    }
+
+    @Test
+    fun containsOtp_italian_detectsCooccurrenceContextWords() {
+        expect.that(
+            OtpDetector.containsOtp(
+                "Codice da utilizzare per la firma elettronica in corso: 298312",
+                italianLanguageTagList
+            )
+        )
+            .isTrue()
+
+        expect.that(
+            OtpDetector.containsOtp(
+                "<#> Codice WhatsApp: 990-532\nNon condividere il codice con altri\n4sgLq1p5sV6",
+                italianLanguageTagList
+            )
+        )
+            .isTrue()
+
+        expect.that(
+            OtpDetector.containsOtp(
+                "Il tuo codice è 667098 ed è valido per 5 minuti", italianLanguageTagList
+            )
+        )
+            .isTrue()
+
+        expect.that(
+            OtpDetector.containsOtp(
+                "Usare il codice 321185 per l'autenticazione di My Manpower App.",
+                italianLanguageTagList
+            )
+        )
+            .isTrue()
+
+        expect.that(
+            OtpDetector.containsOtp(
+                "Questo buono è valido fino al 22 mag 2024 Affrettati!", italianLanguageTagList
+            )
+        )
+            .isFalse()
+
+        expect.that(
+            OtpDetector.containsOtp(
+                "il 17/03/2023 alle 18:13, è stato spedito il pacco con codice PE70012432916",
+                italianLanguageTagList
+            )
+        )
+            .isFalse()
+
+        expect.that(
+            OtpDetector.containsOtp(
+                "La tua password Coinbase è stata cambiata. Chiama il numero +1 (888) 908-7930",
+                italianLanguageTagList
+            )
+        )
+            .isFalse()
+
+        expect.that(
+            OtpDetector.containsOtp(
+                "Si conferma l'appuntamento n. 11733137 del giorno 17/03/2023 alle ore 08:00",
+                italianLanguageTagList
             )
         )
             .isFalse()
