@@ -685,6 +685,112 @@ class OtpMatcherLanguageConfigTest {
     }
 
     @Test
+    fun fromLanguageTag_portuguese_matchesOtpPatterns() {
+        val config = OtpMatcherLanguageConfig.fromLanguageTag(
+            OtpMatcherLanguageConfig.PORTUGUESE_LANGUAGE_TAG
+        )!!
+        val matcher = config.otpMatcher.get()!!
+
+        expect.that(getAllMatches("G-870400 é seu código de verificação do Google.", matcher))
+            .containsExactly("870400")
+        expect.that(
+            getAllMatches("Porto: Para validar o seu acesso, informe o código '934475'", matcher)
+        )
+            .containsExactly("934475")
+        expect.that(getAllMatches("Codigo do WhatsApp:\n849-790", matcher))
+            .containsExactly("849-790")
+        expect.that(getAllMatches("O codigo para recuperar seu acesso e 565 757.", matcher))
+            .containsExactly("565 757")
+
+        // Too short (at least 4 digits for Portuguese)
+        matcher.reset("Use o codigo L536 para continuar a abertura da sua conta no App BB")
+        expect.that(matcher.find()).isFalse()
+
+        // Too long
+        matcher.reset("use o codigo 4420999980274373 e ganhe R\$20 em compras acima de R\$159")
+        expect.that(matcher.find()).isFalse()
+    }
+
+    @Test
+    fun fromLanguageTag_portuguese_matchesFalsePositivePatterns() {
+        val config = OtpMatcherLanguageConfig.fromLanguageTag(
+            OtpMatcherLanguageConfig.PORTUGUESE_LANGUAGE_TAG
+        )!!
+        val matcher = config.falsePositiveMatcher.get()!!
+
+        // Date-like patterns
+        expect.that(
+            getAllMatches("Maria, seu boleto com o(a) Claro vence em 14/07/2025.", matcher)
+        ).containsExactly("14/07/2025")
+        expect.that(getAllMatches("INFO Ligação Nova em 06.06.2025 é 1993287611.", matcher))
+            .containsExactly("06.06.2025")
+        expect.that(getAllMatches("JANE, seu exame esta agendado 07-07-2025", matcher))
+            .containsExactly("07-07-2025")
+
+        // Phone-like patterns
+        expect.that(getAllMatches("Duvidas? Ligue 0800 7070 398", matcher))
+            .containsExactly("0800 7070 398")
+        expect.that(
+            getAllMatches("Informacao 16-5962-8201, trazer o encaminhamento medico e CPF.", matcher)
+        )
+            .containsExactly("16-5962-8201")
+
+        // Tracking code
+        expect.that(getAllMatches("código de rastreio: 197-4570 9442", matcher))
+            .containsExactly("197-4570 9442")
+
+        // Currency-like patterns
+        expect.that(
+            getAllMatches(
+                "o seu emprestimo esta PRE-APROVADO! Nos temos uma oferta de R\$1836 para voce!",
+                matcher
+            )
+        ).containsExactly("\$1836")
+
+        // Query string-like patterns
+        expect.that(
+            getAllMatches(
+                "https://www.example.com.br/auth/redefinir-senha?user_id=1251684&token=ctafqt",
+                matcher
+            )
+        )
+            .containsExactly("=1251684")
+    }
+
+    @Test
+    fun fromLanguageTag_portuguese_matchesContextWordsPatterns() {
+        val config = OtpMatcherLanguageConfig.fromLanguageTag(
+            OtpMatcherLanguageConfig.PORTUGUESE_LANGUAGE_TAG
+        )!!
+        val matcher = config.strongContextWordsMatcher.get()!!
+
+        // Your confirmation PIN for your request is
+        matcher.reset("Seu PIN de confirmacao para sua solicitacao e EB - 211900")
+        expect.that(matcher.find()).isTrue()
+
+        matcher.reset(
+            "Here is your Uber verification code: 672123. Este código irá expirar em 5 minutos."
+        )
+        expect.that(matcher.find()).isTrue()
+
+        // Authentication code
+        matcher.reset("Codigo de autenticacao: 7653")
+        expect.that(matcher.find()).isTrue()
+
+        // Your tracking code. Check the status in the app.
+        matcher.reset("Seu código de rastreio: RB329174653CN. Veja no app o status.")
+        expect.that(matcher.find()).isFalse()
+
+        // Special offer for you! Use discount code when booking.
+        matcher.reset("Oferta especial para você! Use o código DESCONTO92 ao reservar ")
+        expect.that(matcher.find()).isFalse()
+
+        // Please confirm your subscription to the messaging service by
+        matcher.reset("Confirme a adesao ao servico de mensagens ate 20/07/2025.")
+        expect.that(matcher.find()).isFalse()
+    }
+
+    @Test
     fun fromLanguageTag_unknown_returnNull() {
         val otpMatcherConfig = OtpMatcherLanguageConfig.fromLanguageTag("unknown")
         expect.that(otpMatcherConfig).isNull()

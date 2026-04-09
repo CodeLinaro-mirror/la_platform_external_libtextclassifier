@@ -71,6 +71,9 @@ class OtpDetectorTest {
     private val italianLanguageTag = ULocale.ITALIAN.toLanguageTag()
     private val italianLanguageTagList = listOf(italianLanguageTag)
 
+    private val portugueseLanguageTag = "pt"
+    private val portugueseLanguageTagList = listOf(portugueseLanguageTag)
+
     private lateinit var context: Context
     private lateinit var deviceConfig: TestingDeviceConfig
     private lateinit var settings: TextClassifierSettings
@@ -1009,6 +1012,102 @@ class OtpDetectorTest {
             OtpDetector.containsOtp(
                 "Si conferma l'appuntamento n. 11733137 del giorno 17/03/2023 alle ore 08:00",
                 italianLanguageTagList
+            )
+        )
+            .isFalse()
+    }
+
+    @Test
+    fun containsOtp_portuguese_detectsOtpWithValidContextWord(
+        @TestParameter(
+            "seu codigo de confirmacao e 900779",
+            "O seu código de ativação é: 8978", // minimum 4 digits
+            "G-458733 é seu código de verificação do Google.", // prefixed OTP
+            "Nunca compartilhe este codigo\n\nCodigo do WhatsApp:\n849-790", // with dash
+            "830 565 é seu código de Instagram. Não o compartilhe. #ig", // with space
+        ) message: String
+    ) {
+        expect.that(OtpDetector.containsOtp(message, portugueseLanguageTagList)).isTrue()
+    }
+
+    @Test
+    fun containsOtp_portuguese_doesNotDetectNonOtp(
+        @TestParameter(
+            // Date
+            "referente a Solicitacao em 20/05/2023 as 15:19. Claro",
+            "INFO Ligação Nova em 06.06.2025",
+            "JANE, seu exame esta agendado 07-07-2025 16:50 no CRSM MATER",
+            // Phone number
+            "Entre em contato no numero 0800-484-1040 FALAR COM MARIA",
+            "Para retira-la, solicite com 48h de antecedencia pelo 0800 000 9499.",
+            // Currency
+            "Ultimos dias para pre-contratar ate R\$ 1602 com a margem.",
+            "",
+            // URL
+            "Clique no link: https://abcdef.com/?cid=511337",
+        ) message: String
+    ) {
+        expect.that(OtpDetector.containsOtp(message, portugueseLanguageTagList)).isFalse()
+
+        // containsOtp should return false, even when strong context word is present
+        // because it matches the false positive patterns.
+        val validContextWord = "otp"
+        expect.that(
+            OtpDetector.containsOtp(
+                "$validContextWord $message",
+                portugueseLanguageTagList
+            )
+        )
+            .isFalse()
+        expect.that(
+            OtpDetector.containsOtp(
+                "$message $validContextWord",
+                portugueseLanguageTagList
+            )
+        )
+            .isFalse()
+    }
+
+    @Test
+    fun containsOtp_portuguese_detectsCooccurrenceContextWords() {
+        expect.that(
+            OtpDetector.containsOtp(
+                "Use o código 176621 para autenticação do Microsoft.", portugueseLanguageTagList
+            )
+        )
+            .isTrue()
+
+        expect.that(
+            OtpDetector.containsOtp("token para validacao: 860553", portugueseLanguageTagList)
+        )
+            .isTrue()
+
+        expect.that(
+            OtpDetector.containsOtp(
+                "Utilize a senha 5353 para o desbloqueio e utilizacao do seu cartao",
+                portugueseLanguageTagList
+            )
+        )
+            .isTrue()
+
+        expect.that(
+            OtpDetector.containsOtp(
+                "Entrega agendada! Código de rastreio: CL-52799.", portugueseLanguageTagList
+            )
+        )
+            .isFalse()
+
+        expect.that(
+            OtpDetector.containsOtp(
+                "Seu voucher de viagem está disponível! Código: VR-45168", portugueseLanguageTagList
+            )
+        )
+            .isFalse()
+
+        expect.that(
+            OtpDetector.containsOtp(
+                "Ola! Sua senha de atendimento: D9514. Vc sera atendido em aproximadamente 20 min.",
+                portugueseLanguageTagList
             )
         )
             .isFalse()

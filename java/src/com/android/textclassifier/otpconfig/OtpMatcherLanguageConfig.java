@@ -15,6 +15,7 @@ public final class OtpMatcherLanguageConfig {
     // defined manually.
     static final String SPANISH_LANGUAGE_TAG = "es";
     static final String BAHASA_LANGUAGE_TAG = "id";
+    static final String PORTUGUESE_LANGUAGE_TAG = "pt";
 
     private static final int PATTERN_FLAGS =
             Pattern.DOTALL | Pattern.CASE_INSENSITIVE | Pattern.MULTILINE;
@@ -100,6 +101,16 @@ public final class OtpMatcherLanguageConfig {
             /* isSpaceDelimitedLanguage= */ true
     );
 
+    private static final OtpMatcherLanguageConfig PORTUGUESE = new OtpMatcherLanguageConfig(
+            PORTUGUESE_LANGUAGE_TAG,
+            PortugueseOtpPattern.OTP_PATTERN,
+            PortugueseOtpPattern.FALSE_POSITIVE_PATTERN,
+            PortugueseOtpPattern.STRONG_CONTEXT_WORDS_PATTERNS,
+            PortugueseOtpPattern.DEPENDENT_TARGET_WORDS_PATTERNS,
+            PortugueseOtpPattern.DEPENDENT_CONTEXT_WORDS_PATTERNS,
+            /* isSpaceDelimitedLanguage= */ true
+    );
+
     static {
         CONFIG_MAP.put(ENGLISH.languageTag, ENGLISH);
         CONFIG_MAP.put(KOREAN.languageTag, KOREAN);
@@ -109,6 +120,7 @@ public final class OtpMatcherLanguageConfig {
         CONFIG_MAP.put(GERMAN.languageTag, GERMAN);
         CONFIG_MAP.put(FRENCH.languageTag, FRENCH);
         CONFIG_MAP.put(ITALIAN.languageTag, ITALIAN);
+        CONFIG_MAP.put(PORTUGUESE.languageTag, PORTUGUESE);
     }
 
     private final String languageTag;
