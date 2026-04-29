@@ -37,7 +37,7 @@ public final class TextClassifierDownloadLoggerTestRule extends ExternalResource
   private static final long CONFIG_ID_DOWNLOAD_WORK_SCHEDULED = 42;
   private static final long CONFIG_ID_DOWNLOAD_WORK_COMPLETED = 2021;
 
-  private static final long SHORT_TIMEOUT_MS = 1000;
+  private static final long SHORT_TIMEOUT_MS = 200;
 
   @Override
   public void before() throws Exception {
