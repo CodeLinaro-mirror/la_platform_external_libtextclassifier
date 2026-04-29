@@ -114,15 +114,47 @@ public class OtpDetector {
     @VisibleForTesting
     protected static boolean containsOtpLikePattern(
             @NonNull String text, @NonNull String languageTag) {
+       return extractOtpLikeCode(text, languageTag) != null;
+    }
+
+    /**
+     * Extracts an OTP code from the text if it matches both the OTP regex and context word
+     * criteria, or if it contains a language-agnostic OTP signature.
+     *
+     * @param text The text to be checked.
+     * @param detectedLanguageTags A list of detected language tags for the text.
+     * @return the OTP code if found, or null otherwise.
+     */
+    protected static String extractOtp(
+            @NonNull String text, @NonNull List<String> detectedLanguageTags) {
+        boolean isAgnostic = containsLanguageAgnosticOtpSignature(text);
+        for (String languageTag : detectedLanguageTags) {
+            String code = extractOtpLikeCode(text, languageTag);
+            if (code != null) {
+                if (isAgnostic || containsOtpContextWord(text, languageTag)) {
+                    return code;
+                }
+            }
+        }
+        if (isAgnostic && !detectedLanguageTags.contains("en")) {
+            // Try default language "en" if no code found with detected languages.
+            return extractOtpLikeCode(text, "en");
+        }
+        return null;
+    }
+
+    @Nullable
+    protected static String extractOtpLikeCode(
+            @NonNull String text, @NonNull String languageTag) {
         OtpMatcherLanguageConfig otpMatcherConfig =
                 OtpMatcherLanguageConfig.fromLanguageTag(languageTag);
         if (otpMatcherConfig == null) {
-            return false;
+            return null;
         }
 
         Set<String> otpMatches = getAllMatches(text, otpMatcherConfig.getOtpMatcher().get());
         if (otpMatches.isEmpty()) {
-            return false;
+            return null;
         }
         Set<String> falsePositives =
                 getAllMatches(text, otpMatcherConfig.getFalsePositiveMatcher().get());
@@ -145,10 +177,10 @@ public class OtpDetector {
                 }
             }
             if (!currentOtpIsFalsePositive) {
-                return true;
+                return otpMatch;
             }
         }
-        return false;
+        return null;
     }
 
     /**
