@@ -616,6 +616,60 @@ public class TextClassifierImplTest {
   }
 
   @Test
+  public void testSuggestConversationActions_copy_withDashes() throws Exception {
+    ConversationActions.Message message =
+        new ConversationActions.Message.Builder(ConversationActions.Message.PERSON_USER_OTHERS)
+            .setText("Your OTP is 123-456")
+            .build();
+    TextClassifier.EntityConfig typeConfig =
+        new TextClassifier.EntityConfig.Builder()
+            .includeTypesFromTextClassifier(false)
+            .setIncludedTypes(Collections.singletonList(TYPE_COPY))
+            .build();
+    ConversationActions.Request request =
+        new ConversationActions.Request.Builder(Collections.singletonList(message))
+            .setMaxSuggestions(1)
+            .setTypeConfig(typeConfig)
+            .build();
+
+    ConversationActions resultOn =
+        classifier.suggestConversationActions(null, null, request);
+    // Assert that we expect a copy action (regex fallback works).
+    assertThat(resultOn.getConversationActions()).hasSize(1);
+    ConversationAction conversationAction = resultOn.getConversationActions().get(0);
+    assertThat(conversationAction.getType()).isEqualTo(TYPE_COPY);
+    String code = ExtrasUtils.getCopyText(conversationAction.getExtras());
+    assertThat(code).isEqualTo("123-456");
+  }
+
+  @Test
+  public void testSuggestConversationActions_copy_languageAgnostic() throws Exception {
+    ConversationActions.Message message =
+        new ConversationActions.Message.Builder(ConversationActions.Message.PERSON_USER_OTHERS)
+            .setText("<#> 123456")
+            .build();
+    TextClassifier.EntityConfig typeConfig =
+        new TextClassifier.EntityConfig.Builder()
+            .includeTypesFromTextClassifier(false)
+            .setIncludedTypes(Collections.singletonList(TYPE_COPY))
+            .build();
+    ConversationActions.Request request =
+        new ConversationActions.Request.Builder(Collections.singletonList(message))
+            .setMaxSuggestions(1)
+            .setTypeConfig(typeConfig)
+            .build();
+
+    ConversationActions conversationActions =
+        classifier.suggestConversationActions(null, null, request);
+
+    assertThat(conversationActions.getConversationActions()).hasSize(1);
+    ConversationAction conversationAction = conversationActions.getConversationActions().get(0);
+    assertThat(conversationAction.getType()).isEqualTo(TYPE_COPY);
+    String code = ExtrasUtils.getCopyText(conversationAction.getExtras());
+    assertThat(code).isEqualTo("123456");
+  }
+
+  @Test
   public void testSuggestConversationActions_deduplicate() throws IOException {
     ConversationActions.Message message =
         new ConversationActions.Message.Builder(ConversationActions.Message.PERSON_USER_OTHERS)

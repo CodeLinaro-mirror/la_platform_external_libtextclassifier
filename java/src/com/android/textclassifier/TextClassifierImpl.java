@@ -76,6 +76,7 @@ import java.io.IOException;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -95,6 +96,9 @@ final class TextClassifierImpl {
   private static final String TAG = "TextClassifierImpl";
 
   private static final Set<String> OTP_TYPES = Set.of(TextClassifierUtils.TYPE_OTP, TextClassifierUtils.TYPE_SMS_RETRIEVER_OTP, TextClassifierUtils.TYPE_SMS_WEB_OTP);
+  // This should match ConversationAction.TYPE_COPY.
+  // TODO - b/126193140: Use ConversationAction.TYPE_COPY once it's a public API.
+  private static final String ACTION_TYPE_COPY = "copy";
 
   private final Context context;
   private final ModelFileManager modelFileManager;
@@ -458,7 +462,59 @@ final class TextClassifierImpl {
             context,
             getResourceLocalesString(),
             getAnnotatorImpl(LocaleList.getDefault(), /* detectedLocaleList= */ null));
-    return createConversationActionResult(request, nativeSuggestions);
+    return maybeInjectOtpFallback(
+        request, createConversationActionResult(request, nativeSuggestions), nativeMessages);
+  }
+
+  private ConversationActions maybeInjectOtpFallback(
+      ConversationActions.Request request,
+      ConversationActions originalResult,
+      ActionsSuggestionsModel.ConversationMessage[] nativeMessages) {
+    // Only add a fallback copy action if there's no existing copy action.
+    for (ConversationAction action : originalResult.getConversationActions()) {
+        if (ACTION_TYPE_COPY.equals(action.getType())) {
+            return originalResult;
+        }
+    }
+
+    // The fallback should respect the request's TypeConfig.
+    if (!resolveActionTypesFromRequest(request).contains(ACTION_TYPE_COPY)) {
+        return originalResult;
+    }
+
+    List<ConversationActions.Message> messages = request.getConversation();
+    if (messages.isEmpty()) {
+        return originalResult;
+    }
+    ConversationActions.Message latestMessage = messages.get(messages.size() - 1);
+    String text = latestMessage.getText().toString();
+
+    List<String> detectedLanguageTags = new ArrayList<>();
+    if (nativeMessages.length > 0) {
+        ActionsSuggestionsModel.ConversationMessage latestNativeMessage = nativeMessages[nativeMessages.length - 1];
+        String langTagsCsv = latestNativeMessage.getDetectedTextLanguageTags();
+        if (langTagsCsv != null && !langTagsCsv.isEmpty()) {
+            detectedLanguageTags = Arrays.asList(langTagsCsv.split(","));
+        }
+    }
+
+    String code = OtpDetector.extractOtp(text, detectedLanguageTags);
+    if (code == null) {
+        return originalResult;
+    }
+
+    List<ConversationAction> actions = new ArrayList<>(originalResult.getConversationActions());
+    Bundle extras = new Bundle();
+    Bundle entitiesExtras = new Bundle();
+    entitiesExtras.putString("text", code);
+    ExtrasUtils.putEntitiesExtras(extras, entitiesExtras);
+
+    actions.add(new ConversationAction.Builder(ACTION_TYPE_COPY)
+            .setConfidenceScore(1.0f)
+            .setExtras(extras)
+            .build());
+
+    return new ConversationActions(actions, originalResult.getId());
   }
 
   /**
