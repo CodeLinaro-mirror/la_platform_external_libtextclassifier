@@ -18,18 +18,18 @@ package com.android.textclassifier.notification;
 
 /** Configurations for the smart actions feature. */
 public interface SmartSuggestionsConfig {
-  /** To generate contextual replies for notifications or not. */
-  boolean shouldGenerateReplies();
+    /** To generate contextual replies for notifications or not. */
+    boolean shouldGenerateReplies();
 
-  /** To generate contextual actions for notifications or not. */
-  boolean shouldGenerateActions();
+    /** To generate contextual actions for notifications or not. */
+    boolean shouldGenerateActions();
 
-  /** The maximum number of suggestions to generate for a conversation. */
-  int getMaxSuggestions();
+    /** The maximum number of suggestions to generate for a conversation. */
+    int getMaxSuggestions();
 
-  /**
-   * The maximum number of messages to should be extracted from a conversation when constructing
-   * suggestions for that conversation.
-   */
-  int getMaxMessagesToExtract();
+    /**
+     * The maximum number of messages to should be extracted from a conversation when constructing
+     * suggestions for that conversation.
+     */
+    int getMaxMessagesToExtract();
 }

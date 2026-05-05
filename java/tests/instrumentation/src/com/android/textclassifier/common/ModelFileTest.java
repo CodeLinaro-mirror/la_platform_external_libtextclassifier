@@ -17,99 +17,111 @@
 package com.android.textclassifier.common;
 
 import static com.android.textclassifier.common.ModelFile.LANGUAGE_INDEPENDENT;
+
 import static com.google.common.truth.Truth.assertThat;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
+
 import com.android.textclassifier.common.ModelType.ModelTypeDef;
 import com.android.textclassifier.common.logging.ResultIdUtils.ModelInfo;
+
 import com.google.common.base.Optional;
 import com.google.common.collect.ImmutableList;
-import java.util.stream.Collectors;
+
 import org.junit.Test;
 import org.junit.runner.RunWith;
+
+import java.util.stream.Collectors;
 
 @SmallTest
 @RunWith(AndroidJUnit4.class)
 public final class ModelFileTest {
-  @ModelTypeDef private static final String MODEL_TYPE = ModelType.ANNOTATOR;
+    @ModelTypeDef private static final String MODEL_TYPE = ModelType.ANNOTATOR;
 
-  @Test
-  public void modelFileEquals() {
-    ModelFile modelA =
-        new ModelFile(MODEL_TYPE, "/path/a", /* version= */ 1, "ja", /* isAsset= */ false);
-    ModelFile modelB =
-        new ModelFile(MODEL_TYPE, "/path/a", /* version= */ 1, "ja", /* isAsset= */ false);
+    @Test
+    public void modelFileEquals() {
+        ModelFile modelA =
+                new ModelFile(MODEL_TYPE, "/path/a", /* version= */ 1, "ja", /* isAsset= */ false);
+        ModelFile modelB =
+                new ModelFile(MODEL_TYPE, "/path/a", /* version= */ 1, "ja", /* isAsset= */ false);
 
-    assertThat(modelA).isEqualTo(modelB);
-  }
+        assertThat(modelA).isEqualTo(modelB);
+    }
 
-  @Test
-  public void modelFile_different() {
-    ModelFile modelA =
-        new ModelFile(MODEL_TYPE, "/path/a", /* version= */ 1, "ja", /* isAsset= */ false);
-    ModelFile modelB =
-        new ModelFile(MODEL_TYPE, "/path/b", /* version= */ 1, "ja", /* isAsset= */ false);
+    @Test
+    public void modelFile_different() {
+        ModelFile modelA =
+                new ModelFile(MODEL_TYPE, "/path/a", /* version= */ 1, "ja", /* isAsset= */ false);
+        ModelFile modelB =
+                new ModelFile(MODEL_TYPE, "/path/b", /* version= */ 1, "ja", /* isAsset= */ false);
 
-    assertThat(modelA).isNotEqualTo(modelB);
-  }
+        assertThat(modelA).isNotEqualTo(modelB);
+    }
 
-  @Test
-  public void modelFile_isPreferredTo_languageDependentIsBetter() {
-    ModelFile modelA =
-        new ModelFile(MODEL_TYPE, "/path/a", /* version= */ 1, "ja", /* isAsset= */ false);
-    ModelFile modelB =
-        new ModelFile(
-            MODEL_TYPE, "/path/b", /* version= */ 2, LANGUAGE_INDEPENDENT, /* isAsset= */ false);
+    @Test
+    public void modelFile_isPreferredTo_languageDependentIsBetter() {
+        ModelFile modelA =
+                new ModelFile(MODEL_TYPE, "/path/a", /* version= */ 1, "ja", /* isAsset= */ false);
+        ModelFile modelB =
+                new ModelFile(
+                        MODEL_TYPE,
+                        "/path/b",
+                        /* version= */ 2,
+                        LANGUAGE_INDEPENDENT,
+                        /* isAsset= */ false);
 
-    assertThat(modelA.isPreferredTo(modelB)).isTrue();
-  }
+        assertThat(modelA.isPreferredTo(modelB)).isTrue();
+    }
 
-  @Test
-  public void modelFile_isPreferredTo_version() {
-    ModelFile modelA =
-        new ModelFile(MODEL_TYPE, "/path/a", /* version= */ 2, "ja", /* isAsset= */ false);
-    ModelFile modelB =
-        new ModelFile(MODEL_TYPE, "/path/b", /* version= */ 1, "ja", /* isAsset= */ false);
+    @Test
+    public void modelFile_isPreferredTo_version() {
+        ModelFile modelA =
+                new ModelFile(MODEL_TYPE, "/path/a", /* version= */ 2, "ja", /* isAsset= */ false);
+        ModelFile modelB =
+                new ModelFile(MODEL_TYPE, "/path/b", /* version= */ 1, "ja", /* isAsset= */ false);
 
-    assertThat(modelA.isPreferredTo(modelB)).isTrue();
-  }
+        assertThat(modelA.isPreferredTo(modelB)).isTrue();
+    }
 
-  @Test
-  public void modelFile_toModelInfo() {
-    ModelFile modelFile =
-        new ModelFile(MODEL_TYPE, "/path/a", /* version= */ 2, "ja", /* isAsset= */ false);
+    @Test
+    public void modelFile_toModelInfo() {
+        ModelFile modelFile =
+                new ModelFile(MODEL_TYPE, "/path/a", /* version= */ 2, "ja", /* isAsset= */ false);
 
-    ModelInfo modelInfo = modelFile.toModelInfo();
+        ModelInfo modelInfo = modelFile.toModelInfo();
 
-    assertThat(modelInfo.toModelName()).isEqualTo("ja_v2");
-  }
+        assertThat(modelInfo.toModelName()).isEqualTo("ja_v2");
+    }
 
-  @Test
-  public void modelFile_toModelInfo_universal() {
-    ModelFile modelFile =
-        new ModelFile(MODEL_TYPE, "/path/a", /* version= */ 2, "*", /* isAsset= */ false);
+    @Test
+    public void modelFile_toModelInfo_universal() {
+        ModelFile modelFile =
+                new ModelFile(MODEL_TYPE, "/path/a", /* version= */ 2, "*", /* isAsset= */ false);
 
-    ModelInfo modelInfo = modelFile.toModelInfo();
+        ModelInfo modelInfo = modelFile.toModelInfo();
 
-    assertThat(modelInfo.toModelName()).isEqualTo("*_v2");
-  }
+        assertThat(modelInfo.toModelName()).isEqualTo("*_v2");
+    }
 
-  @Test
-  public void modelFile_toModelInfos() {
-    ModelFile englishModelFile =
-        new ModelFile(MODEL_TYPE, "/path/a", /* version= */ 1, "en", /* isAsset= */ false);
-    ModelFile japaneseModelFile =
-        new ModelFile(MODEL_TYPE, "/path/a", /* version= */ 2, "ja", /* isAsset= */ false);
+    @Test
+    public void modelFile_toModelInfos() {
+        ModelFile englishModelFile =
+                new ModelFile(MODEL_TYPE, "/path/a", /* version= */ 1, "en", /* isAsset= */ false);
+        ModelFile japaneseModelFile =
+                new ModelFile(MODEL_TYPE, "/path/a", /* version= */ 2, "ja", /* isAsset= */ false);
 
-    ImmutableList<Optional<ModelInfo>> modelInfos =
-        ModelFile.toModelInfos(Optional.of(englishModelFile), Optional.of(japaneseModelFile));
+        ImmutableList<Optional<ModelInfo>> modelInfos =
+                ModelFile.toModelInfos(
+                        Optional.of(englishModelFile), Optional.of(japaneseModelFile));
 
-    assertThat(
-            modelInfos.stream()
-                .map(modelFile -> modelFile.transform(ModelInfo::toModelName).or(""))
-                .collect(Collectors.toList()))
-        .containsExactly("en_v1", "ja_v2")
-        .inOrder();
-  }
+        assertThat(
+                        modelInfos.stream()
+                                .map(
+                                        modelFile ->
+                                                modelFile.transform(ModelInfo::toModelName).or(""))
+                                .collect(Collectors.toList()))
+                .containsExactly("en_v1", "ja_v2")
+                .inOrder();
+    }
 }

@@ -29,37 +29,37 @@ import android.util.Log;
  * </ul>
  */
 public final class TcLog {
-  private static final boolean USE_TC_TAG = true;
-  public static final String TAG = "androidtc";
+    private static final boolean USE_TC_TAG = true;
+    public static final String TAG = "androidtc";
 
-  /** true: Enables full logging. false: Limits logging to debug level. */
-  public static final boolean ENABLE_FULL_LOGGING = Log.isLoggable(TAG, Log.VERBOSE);
+    /** true: Enables full logging. false: Limits logging to debug level. */
+    public static final boolean ENABLE_FULL_LOGGING = Log.isLoggable(TAG, Log.VERBOSE);
 
-  private TcLog() {}
+    private TcLog() {}
 
-  public static void v(String tag, String msg) {
-    if (ENABLE_FULL_LOGGING) {
-      Log.v(getTag(tag), msg);
+    public static void v(String tag, String msg) {
+        if (ENABLE_FULL_LOGGING) {
+            Log.v(getTag(tag), msg);
+        }
     }
-  }
 
-  public static void d(String tag, String msg) {
-    Log.d(getTag(tag), msg);
-  }
+    public static void d(String tag, String msg) {
+        Log.d(getTag(tag), msg);
+    }
 
-  public static void w(String tag, String msg) {
-    Log.w(getTag(tag), msg);
-  }
+    public static void w(String tag, String msg) {
+        Log.w(getTag(tag), msg);
+    }
 
-  public static void e(String tag, String msg) {
-    Log.e(getTag(tag), msg);
-  }
+    public static void e(String tag, String msg) {
+        Log.e(getTag(tag), msg);
+    }
 
-  public static void e(String tag, String msg, Throwable tr) {
-    Log.e(getTag(tag), msg, tr);
-  }
+    public static void e(String tag, String msg, Throwable tr) {
+        Log.e(getTag(tag), msg, tr);
+    }
 
-  private static String getTag(String customTag) {
-    return USE_TC_TAG ? TAG : customTag;
-  }
+    private static String getTag(String customTag) {
+        return USE_TC_TAG ? TAG : customTag;
+    }
 }

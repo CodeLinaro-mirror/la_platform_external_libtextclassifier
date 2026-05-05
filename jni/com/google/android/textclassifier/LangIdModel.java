@@ -17,6 +17,7 @@
 package com.google.android.textclassifier;
 
 import android.content.res.AssetFileDescriptor;
+
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -25,158 +26,161 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * @hide
  */
 public final class LangIdModel implements AutoCloseable {
-  private final AtomicBoolean isClosed = new AtomicBoolean(false);
+    private final AtomicBoolean isClosed = new AtomicBoolean(false);
 
-  static {
-    System.loadLibrary("textclassifier");
-  }
-
-  private long modelPtr;
-
-  /** Creates a new instance of LangId predictor, using the provided model image. */
-  public LangIdModel(int fd) {
-    modelPtr = nativeNew(fd);
-    if (modelPtr == 0L) {
-      throw new IllegalArgumentException("Couldn't initialize LangId from given file descriptor.");
-    }
-  }
-
-  /** Creates a new instance of LangId predictor, using the provided model image. */
-  public LangIdModel(String modelPath) {
-    modelPtr = nativeNewFromPath(modelPath);
-    if (modelPtr == 0L) {
-      throw new IllegalArgumentException("Couldn't initialize LangId from given file.");
-    }
-  }
-
-  /**
-   * Creates a new instance of LangId predictor, using the provided model image, given as an {@link
-   * AssetFileDescriptor}.
-   */
-  public LangIdModel(AssetFileDescriptor assetFileDescriptor) {
-    modelPtr =
-        nativeNewWithOffset(
-            assetFileDescriptor.getParcelFileDescriptor().getFd(),
-            assetFileDescriptor.getStartOffset(),
-            assetFileDescriptor.getLength());
-    if (modelPtr == 0L) {
-      throw new IllegalArgumentException("Couldn't initialize LangId from asset file descriptor.");
-    }
-  }
-
-  /** Creates a new instance of LangId predictor, using the provided model image. */
-  public LangIdModel(int fd, long offset, long size) {
-    modelPtr = nativeNewWithOffset(fd, offset, size);
-    if (modelPtr == 0L) {
-      throw new IllegalArgumentException("Couldn't initialize LangId from given file descriptor.");
-    }
-  }
-
-  /** Detects the languages for given text. */
-  public LanguageResult[] detectLanguages(String text) {
-    return nativeDetectLanguages(modelPtr, text);
-  }
-
-  /** Frees up the allocated memory. */
-  @Override
-  public void close() {
-    if (isClosed.compareAndSet(false, true)) {
-      nativeClose(modelPtr);
-      modelPtr = 0L;
-    }
-  }
-
-  @Override
-  protected void finalize() throws Throwable {
-    try {
-      close();
-    } finally {
-      super.finalize();
-    }
-  }
-
-  /** Result for detectLanguages method. */
-  public static final class LanguageResult {
-    final String mLanguage;
-    final float mScore;
-
-    LanguageResult(String language, float score) {
-      mLanguage = language;
-      mScore = score;
+    static {
+        System.loadLibrary("textclassifier");
     }
 
-    public final String getLanguage() {
-      return mLanguage;
+    private long modelPtr;
+
+    /** Creates a new instance of LangId predictor, using the provided model image. */
+    public LangIdModel(int fd) {
+        modelPtr = nativeNew(fd);
+        if (modelPtr == 0L) {
+            throw new IllegalArgumentException(
+                    "Couldn't initialize LangId from given file descriptor.");
+        }
     }
 
-    public final float getScore() {
-      return mScore;
+    /** Creates a new instance of LangId predictor, using the provided model image. */
+    public LangIdModel(String modelPath) {
+        modelPtr = nativeNewFromPath(modelPath);
+        if (modelPtr == 0L) {
+            throw new IllegalArgumentException("Couldn't initialize LangId from given file.");
+        }
     }
-  }
 
-  /** Returns the version of the LangId model used. */
-  public int getVersion() {
-    return nativeGetVersion(modelPtr);
-  }
+    /**
+     * Creates a new instance of LangId predictor, using the provided model image, given as an {@link
+     * AssetFileDescriptor}.
+     */
+    public LangIdModel(AssetFileDescriptor assetFileDescriptor) {
+        modelPtr =
+                nativeNewWithOffset(
+                        assetFileDescriptor.getParcelFileDescriptor().getFd(),
+                        assetFileDescriptor.getStartOffset(),
+                        assetFileDescriptor.getLength());
+        if (modelPtr == 0L) {
+            throw new IllegalArgumentException(
+                    "Couldn't initialize LangId from asset file descriptor.");
+        }
+    }
 
-  public static int getVersion(int fd) {
-    return nativeGetVersionFromFd(fd);
-  }
+    /** Creates a new instance of LangId predictor, using the provided model image. */
+    public LangIdModel(int fd, long offset, long size) {
+        modelPtr = nativeNewWithOffset(fd, offset, size);
+        if (modelPtr == 0L) {
+            throw new IllegalArgumentException(
+                    "Couldn't initialize LangId from given file descriptor.");
+        }
+    }
 
-  /** Returns the version of the model. */
-  public static int getVersion(AssetFileDescriptor assetFileDescriptor) {
-    return nativeGetVersionWithOffset(
-        assetFileDescriptor.getParcelFileDescriptor().getFd(),
-        assetFileDescriptor.getStartOffset(),
-        assetFileDescriptor.getLength());
-  }
+    /** Detects the languages for given text. */
+    public LanguageResult[] detectLanguages(String text) {
+        return nativeDetectLanguages(modelPtr, text);
+    }
 
-  public float getLangIdThreshold() {
-    return nativeGetLangIdThreshold(modelPtr);
-  }
+    /** Frees up the allocated memory. */
+    @Override
+    public void close() {
+        if (isClosed.compareAndSet(false, true)) {
+            nativeClose(modelPtr);
+            modelPtr = 0L;
+        }
+    }
 
-  /** Retrieves the pointer to the native object. */
-  long getNativePointer() {
-    return modelPtr;
-  }
+    @Override
+    protected void finalize() throws Throwable {
+        try {
+            close();
+        } finally {
+            super.finalize();
+        }
+    }
 
-  // Visible for testing.
-  float getLangIdNoiseThreshold() {
-    return nativeGetLangIdNoiseThreshold(modelPtr);
-  }
+    /** Result for detectLanguages method. */
+    public static final class LanguageResult {
+        final String mLanguage;
+        final float mScore;
 
-  // Visible for testing.
-  int getMinTextSizeInBytes() {
-    return nativeGetMinTextSizeInBytes(modelPtr);
-  }
+        LanguageResult(String language, float score) {
+            mLanguage = language;
+            mScore = score;
+        }
 
-  /**
-   * Returns the pointer to the native object. Note: Need to keep the LangIdModel alive as long as
-   * the pointer is used.
-   */
-  long getNativeLangIdPointer() {
-    return modelPtr;
-  }
+        public final String getLanguage() {
+            return mLanguage;
+        }
 
-  private static native long nativeNew(int fd);
+        public final float getScore() {
+            return mScore;
+        }
+    }
 
-  private static native long nativeNewFromPath(String path);
+    /** Returns the version of the LangId model used. */
+    public int getVersion() {
+        return nativeGetVersion(modelPtr);
+    }
 
-  private static native long nativeNewWithOffset(int fd, long offset, long size);
+    public static int getVersion(int fd) {
+        return nativeGetVersionFromFd(fd);
+    }
 
-  private native LanguageResult[] nativeDetectLanguages(long nativePtr, String text);
+    /** Returns the version of the model. */
+    public static int getVersion(AssetFileDescriptor assetFileDescriptor) {
+        return nativeGetVersionWithOffset(
+                assetFileDescriptor.getParcelFileDescriptor().getFd(),
+                assetFileDescriptor.getStartOffset(),
+                assetFileDescriptor.getLength());
+    }
 
-  private native void nativeClose(long nativePtr);
+    public float getLangIdThreshold() {
+        return nativeGetLangIdThreshold(modelPtr);
+    }
 
-  private native int nativeGetVersion(long nativePtr);
+    /** Retrieves the pointer to the native object. */
+    long getNativePointer() {
+        return modelPtr;
+    }
 
-  private static native int nativeGetVersionFromFd(int fd);
+    // Visible for testing.
+    float getLangIdNoiseThreshold() {
+        return nativeGetLangIdNoiseThreshold(modelPtr);
+    }
 
-  private native float nativeGetLangIdThreshold(long nativePtr);
+    // Visible for testing.
+    int getMinTextSizeInBytes() {
+        return nativeGetMinTextSizeInBytes(modelPtr);
+    }
 
-  private native float nativeGetLangIdNoiseThreshold(long nativePtr);
+    /**
+     * Returns the pointer to the native object. Note: Need to keep the LangIdModel alive as long as
+     * the pointer is used.
+     */
+    long getNativeLangIdPointer() {
+        return modelPtr;
+    }
 
-  private native int nativeGetMinTextSizeInBytes(long nativePtr);
+    private static native long nativeNew(int fd);
 
-  private static native int nativeGetVersionWithOffset(int fd, long offset, long size);
+    private static native long nativeNewFromPath(String path);
+
+    private static native long nativeNewWithOffset(int fd, long offset, long size);
+
+    private native LanguageResult[] nativeDetectLanguages(long nativePtr, String text);
+
+    private native void nativeClose(long nativePtr);
+
+    private native int nativeGetVersion(long nativePtr);
+
+    private static native int nativeGetVersionFromFd(int fd);
+
+    private native float nativeGetLangIdThreshold(long nativePtr);
+
+    private native float nativeGetLangIdNoiseThreshold(long nativePtr);
+
+    private native int nativeGetMinTextSizeInBytes(long nativePtr);
+
+    private static native int nativeGetVersionWithOffset(int fd, long offset, long size);
 }

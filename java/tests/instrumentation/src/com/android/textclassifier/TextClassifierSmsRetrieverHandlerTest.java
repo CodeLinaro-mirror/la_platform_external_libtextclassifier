@@ -91,7 +91,8 @@ public class TextClassifierSmsRetrieverHandlerTest {
         Assert.assertEquals("Exactly one entity should be added", 1, link.getEntityCount());
         assertEquals(TextClassifierUtils.TYPE_SMS_RETRIEVER_OTP, link.getEntity(0));
 
-        assertEquals(TEST_APP_1,
+        assertEquals(
+                TEST_APP_1,
                 link.getExtras().getString(ExtrasUtils.EXTRA_SMS_RETRIEVER_HASH_MATCHED_PACKAGE));
     }
 

@@ -22,70 +22,70 @@ package com.google.android.textclassifier;
  * @hide
  */
 public final class RemoteActionTemplate {
-  /** Title shown for the action (see: RemoteAction.getTitle). */
-  public final String titleWithoutEntity;
+    /** Title shown for the action (see: RemoteAction.getTitle). */
+    public final String titleWithoutEntity;
 
-  /** Title with entity for the action. */
-  public final String titleWithEntity;
+    /** Title with entity for the action. */
+    public final String titleWithEntity;
 
-  /** Description shown for the action (see: RemoteAction.getContentDescription). */
-  public final String description;
+    /** Description shown for the action (see: RemoteAction.getContentDescription). */
+    public final String description;
 
-  /**
-   * Description shown for the action (see: RemoteAction.getContentDescription) when app name is
-   * available. Caller is expected to replace the placeholder by the name of the app that is going
-   * to handle the action.
-   */
-  public final String descriptionWithAppName;
+    /**
+     * Description shown for the action (see: RemoteAction.getContentDescription) when app name is
+     * available. Caller is expected to replace the placeholder by the name of the app that is going
+     * to handle the action.
+     */
+    public final String descriptionWithAppName;
 
-  /** The action to set on the Intent (see: Intent.setAction). */
-  public final String action;
+    /** The action to set on the Intent (see: Intent.setAction). */
+    public final String action;
 
-  /** The data to set on the Intent (see: Intent.setData). */
-  public final String data;
+    /** The data to set on the Intent (see: Intent.setData). */
+    public final String data;
 
-  /** The type to set on the Intent (see: Intent.setType). */
-  public final String type;
+    /** The type to set on the Intent (see: Intent.setType). */
+    public final String type;
 
-  /** Flags for launching the Intent (see: Intent.setFlags). */
-  public final Integer flags;
+    /** Flags for launching the Intent (see: Intent.setFlags). */
+    public final Integer flags;
 
-  /** Categories to set on the Intent (see: Intent.addCategory). */
-  public final String[] category;
+    /** Categories to set on the Intent (see: Intent.addCategory). */
+    public final String[] category;
 
-  /** Explicit application package to set on the Intent (see: Intent.setPackage). */
-  public final String packageName;
+    /** Explicit application package to set on the Intent (see: Intent.setPackage). */
+    public final String packageName;
 
-  /** The list of all the extras to add to the Intent. */
-  public final NamedVariant[] extras;
+    /** The list of all the extras to add to the Intent. */
+    public final NamedVariant[] extras;
 
-  /** Private request code to use for the Intent. */
-  public final Integer requestCode;
+    /** Private request code to use for the Intent. */
+    public final Integer requestCode;
 
-  public RemoteActionTemplate(
-      String titleWithoutEntity,
-      String titleWithEntity,
-      String description,
-      String descriptionWithAppName,
-      String action,
-      String data,
-      String type,
-      Integer flags,
-      String[] category,
-      String packageName,
-      NamedVariant[] extras,
-      Integer requestCode) {
-    this.titleWithoutEntity = titleWithoutEntity;
-    this.titleWithEntity = titleWithEntity;
-    this.description = description;
-    this.descriptionWithAppName = descriptionWithAppName;
-    this.action = action;
-    this.data = data;
-    this.type = type;
-    this.flags = flags;
-    this.category = category;
-    this.packageName = packageName;
-    this.extras = extras;
-    this.requestCode = requestCode;
-  }
+    public RemoteActionTemplate(
+            String titleWithoutEntity,
+            String titleWithEntity,
+            String description,
+            String descriptionWithAppName,
+            String action,
+            String data,
+            String type,
+            Integer flags,
+            String[] category,
+            String packageName,
+            NamedVariant[] extras,
+            Integer requestCode) {
+        this.titleWithoutEntity = titleWithoutEntity;
+        this.titleWithEntity = titleWithEntity;
+        this.description = description;
+        this.descriptionWithAppName = descriptionWithAppName;
+        this.action = action;
+        this.data = data;
+        this.type = type;
+        this.flags = flags;
+        this.category = category;
+        this.packageName = packageName;
+        this.extras = extras;
+        this.requestCode = requestCode;
+    }
 }

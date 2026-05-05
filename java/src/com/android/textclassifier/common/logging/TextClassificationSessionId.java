@@ -17,59 +17,60 @@
 package com.android.textclassifier.common.logging;
 
 import com.google.common.base.Preconditions;
+
 import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 
 /** This class represents the id of a text classification session. */
 public final class TextClassificationSessionId {
-  private final String value;
+    private final String value;
 
-  /** Creates a new instance. */
-  public TextClassificationSessionId() {
-    this(UUID.randomUUID().toString());
-  }
-
-  private TextClassificationSessionId(String value) {
-    this.value = Preconditions.checkNotNull(value);
-  }
-
-  @Override
-  public String toString() {
-    return String.format(Locale.US, "TextClassificationSessionId {%s}", value);
-  }
-
-  @Override
-  public int hashCode() {
-    return value.hashCode();
-  }
-
-  @Override
-  public boolean equals(Object o) {
-    if (this == o) {
-      return true;
+    /** Creates a new instance. */
+    public TextClassificationSessionId() {
+        this(UUID.randomUUID().toString());
     }
-    if (o == null || getClass() != o.getClass()) {
-      return false;
+
+    private TextClassificationSessionId(String value) {
+        this.value = Preconditions.checkNotNull(value);
     }
-    TextClassificationSessionId that = (TextClassificationSessionId) o;
-    return Objects.equals(value, that.value);
-  }
 
-  /**
-   * Flattens this id to a string.
-   *
-   * @return The flattened id.
-   */
-  public String getValue() {
-    return value;
-  }
+    @Override
+    public String toString() {
+        return String.format(Locale.US, "TextClassificationSessionId {%s}", value);
+    }
 
-  /**
-   * Recovers a TextClassificationSessionId from a string of the form returned by {@link
-   * #getValue()}.
-   */
-  public static TextClassificationSessionId unflattenFromString(String value) {
-    return new TextClassificationSessionId(value);
-  }
+    @Override
+    public int hashCode() {
+        return value.hashCode();
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) {
+            return true;
+        }
+        if (o == null || getClass() != o.getClass()) {
+            return false;
+        }
+        TextClassificationSessionId that = (TextClassificationSessionId) o;
+        return Objects.equals(value, that.value);
+    }
+
+    /**
+     * Flattens this id to a string.
+     *
+     * @return The flattened id.
+     */
+    public String getValue() {
+        return value;
+    }
+
+    /**
+     * Recovers a TextClassificationSessionId from a string of the form returned by {@link
+     * #getValue()}.
+     */
+    public static TextClassificationSessionId unflattenFromString(String value) {
+        return new TextClassificationSessionId(value);
+    }
 }

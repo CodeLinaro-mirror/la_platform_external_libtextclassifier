@@ -20,7 +20,9 @@ import static com.google.common.truth.Truth.assertThat;
 
 import android.view.textclassifier.TextClassification;
 import android.view.textclassifier.TextSelection;
+
 import androidx.test.filters.SdkSuppress;
+
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
@@ -28,45 +30,48 @@ import org.junit.runners.JUnit4;
 @RunWith(JUnit4.class)
 public final class TextSelectionCompatTest {
 
-  @SdkSuppress(minSdkVersion = 30)
-  @Test
-  public void shouldIncludeTextClassification_negative() {
-    TextSelection.Request request =
-        new TextSelection.Request.Builder("text", /*startIndex=*/ 0, /*endIndex=*/ 1).build();
+    @SdkSuppress(minSdkVersion = 30)
+    @Test
+    public void shouldIncludeTextClassification_negative() {
+        TextSelection.Request request =
+                new TextSelection.Request.Builder("text", /* startIndex= */ 0, /* endIndex= */ 1)
+                        .build();
 
-    assertThat(TextSelectionCompat.shouldIncludeTextClassification(request)).isFalse();
-  }
+        assertThat(TextSelectionCompat.shouldIncludeTextClassification(request)).isFalse();
+    }
 
-  @SdkSuppress(minSdkVersion = 31, codeName = "S")
-  @Test
-  public void shouldIncludeTextClassification_positive() {
-    TextSelection.Request request =
-        new TextSelection.Request.Builder("text", /*startIndex=*/ 0, /*endIndex=*/ 1)
-            .setIncludeTextClassification(true)
-            .build();
+    @SdkSuppress(minSdkVersion = 31, codeName = "S")
+    @Test
+    public void shouldIncludeTextClassification_positive() {
+        TextSelection.Request request =
+                new TextSelection.Request.Builder("text", /* startIndex= */ 0, /* endIndex= */ 1)
+                        .setIncludeTextClassification(true)
+                        .build();
 
-    assertThat(TextSelectionCompat.shouldIncludeTextClassification(request)).isTrue();
-  }
+        assertThat(TextSelectionCompat.shouldIncludeTextClassification(request)).isTrue();
+    }
 
-  @SdkSuppress(minSdkVersion = 30, maxSdkVersion = 30)
-  @Test
-  public void setTextClassification_api30() {
-    TextSelection.Builder selectionBuilder =
-        new TextSelection.Builder(/*startIndex=*/ 0, /*endIndex=*/ 1);
+    @SdkSuppress(minSdkVersion = 30, maxSdkVersion = 30)
+    @Test
+    public void setTextClassification_api30() {
+        TextSelection.Builder selectionBuilder =
+                new TextSelection.Builder(/* startIndex= */ 0, /* endIndex= */ 1);
 
-    // This should not crash.
-    TextSelectionCompat.setTextClassification(selectionBuilder, null);
-  }
+        // This should not crash.
+        TextSelectionCompat.setTextClassification(selectionBuilder, null);
+    }
 
-  @SdkSuppress(minSdkVersion = 31)
-  @Test
-  public void setTextClassification_api31() {
-    TextSelection.Builder selectionBuilder =
-        new TextSelection.Builder(/*startIndex=*/ 0, /*endIndex=*/ 1);
-    TextClassification classification = new TextClassification.Builder().setText("text").build();
+    @SdkSuppress(minSdkVersion = 31)
+    @Test
+    public void setTextClassification_api31() {
+        TextSelection.Builder selectionBuilder =
+                new TextSelection.Builder(/* startIndex= */ 0, /* endIndex= */ 1);
+        TextClassification classification =
+                new TextClassification.Builder().setText("text").build();
 
-    TextSelectionCompat.setTextClassification(selectionBuilder, classification);
+        TextSelectionCompat.setTextClassification(selectionBuilder, classification);
 
-    assertThat(selectionBuilder.build().getTextClassification()).isSameInstanceAs(classification);
-  }
+        assertThat(selectionBuilder.build().getTextClassification())
+                .isSameInstanceAs(classification);
+    }
 }

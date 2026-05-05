@@ -33,9 +33,9 @@ import androidx.annotation.VisibleForTesting;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.FileNotFoundException;
+import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
-import java.io.IOException;
 import java.nio.charset.Charset;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -62,11 +62,9 @@ public class AppHashHelper {
     private static final String HASH_TYPE = "SHA-256";
     private static final int NUM_HASHED_BYTES = 9; // 9 bytes = 72 bits = 12 Base64s
     private static final int NUM_BASE64_CHARS = 11; // truncate 12 into 11 Base64 chars
-    @VisibleForTesting
-    public static final String HASH_DELIMITER = ",";
+    @VisibleForTesting public static final String HASH_DELIMITER = ",";
 
-    @VisibleForTesting
-    public static final String APP_HASHES_FILENAME = "app_hashes.txt";
+    @VisibleForTesting public static final String APP_HASHES_FILENAME = "app_hashes.txt";
 
     public static final Object sLock = new Object();
     private static final ExecutorService sExecutor = Executors.newSingleThreadExecutor();
@@ -139,10 +137,12 @@ public class AppHashHelper {
             synchronized (sLock) {
                 loadingTask = sLoadingFuture;
                 if (loadingTask == null) {
-                    loadingTask = sExecutor.submit(() -> {
-                        loadAppHashesFromDisk(context);
-                        refreshFromPackageManager(context);
-                    });
+                    loadingTask =
+                            sExecutor.submit(
+                                    () -> {
+                                        loadAppHashesFromDisk(context);
+                                        refreshFromPackageManager(context);
+                                    });
                     sLoadingFuture = loadingTask;
                 }
             }
@@ -168,14 +168,17 @@ public class AppHashHelper {
         try {
             Trace.beginSection("refreshFromPackageManager");
             PackageManager packageManager = context.getPackageManager();
-            List<PackageInfo> packages = packageManager.getInstalledPackages(
-                    PackageManager.GET_SIGNING_CERTIFICATES |
-                    PackageManager.MATCH_ANY_USER);
+            List<PackageInfo> packages =
+                    packageManager.getInstalledPackages(
+                            PackageManager.GET_SIGNING_CERTIFICATES
+                                    | PackageManager.MATCH_ANY_USER);
             Map<String, String> hashToPackageMap = new HashMap<>();
             for (PackageInfo packageInfo : packages) {
                 // Skip packages that don't contain any executable code.
-                if (packageInfo.applicationInfo != null && (packageInfo.applicationInfo.flags
-                        & android.content.pm.ApplicationInfo.FLAG_HAS_CODE) == 0) {
+                if (packageInfo.applicationInfo != null
+                        && (packageInfo.applicationInfo.flags
+                                        & android.content.pm.ApplicationInfo.FLAG_HAS_CODE)
+                                == 0) {
                     continue;
                 }
                 String appHash = getAppHash(packageInfo.signingInfo, packageInfo.packageName);
@@ -203,8 +206,10 @@ public class AppHashHelper {
     private static void loadAppHashesFromDisk(Context context) {
         try {
             Trace.beginSection("loadAppHashesFromDisk");
-            try (BufferedReader reader = new BufferedReader(new InputStreamReader(
-                    context.openFileInput(APP_HASHES_FILENAME), CHARSET_UTF_8))) {
+            try (BufferedReader reader =
+                    new BufferedReader(
+                            new InputStreamReader(
+                                    context.openFileInput(APP_HASHES_FILENAME), CHARSET_UTF_8))) {
                 Map<String, String> hashToPackageMap = new HashMap<>();
                 String line;
                 while ((line = reader.readLine()) != null) {
@@ -246,15 +251,18 @@ public class AppHashHelper {
         PackageInfo packageInfo;
         try {
             packageInfo =
-                    packageManager.getPackageInfo(packageName,
-                            PackageManager.GET_SIGNING_CERTIFICATES |
-                                    PackageManager.MATCH_ANY_USER);
+                    packageManager.getPackageInfo(
+                            packageName,
+                            PackageManager.GET_SIGNING_CERTIFICATES
+                                    | PackageManager.MATCH_ANY_USER);
         } catch (PackageManager.NameNotFoundException ignored) {
             return;
         }
         // Skip packages that don't contain any executable code.
-        if (packageInfo.applicationInfo != null && (packageInfo.applicationInfo.flags
-                & android.content.pm.ApplicationInfo.FLAG_HAS_CODE) == 0) {
+        if (packageInfo.applicationInfo != null
+                && (packageInfo.applicationInfo.flags
+                                & android.content.pm.ApplicationInfo.FLAG_HAS_CODE)
+                        == 0) {
             return;
         }
         String appHash = getAppHash(packageInfo.signingInfo, packageName);
@@ -270,9 +278,11 @@ public class AppHashHelper {
     }
 
     private static void saveAppHashesToDisk(Context context) {
-        try (BufferedWriter writer = new BufferedWriter(new OutputStreamWriter(
-                context.openFileOutput(APP_HASHES_FILENAME, Context.MODE_PRIVATE),
-                CHARSET_UTF_8))) {
+        try (BufferedWriter writer =
+                new BufferedWriter(
+                        new OutputStreamWriter(
+                                context.openFileOutput(APP_HASHES_FILENAME, Context.MODE_PRIVATE),
+                                CHARSET_UTF_8))) {
             for (Map.Entry<String, String> entry : sAppHashCache.entrySet()) {
                 writer.write(entry.getKey() + HASH_DELIMITER + entry.getValue());
                 writer.newLine();
@@ -322,8 +332,12 @@ public class AppHashHelper {
         try {
             messageDigest = MessageDigest.getInstance(HASH_TYPE);
         } catch (NoSuchAlgorithmException e) {
-            Log.e(TAG, "Could not find " + HASH_TYPE
-                    + " algorithm, which is required for generating app hash.", e);
+            Log.e(
+                    TAG,
+                    "Could not find "
+                            + HASH_TYPE
+                            + " algorithm, which is required for generating app hash.",
+                    e);
             throw new RuntimeException(e);
         }
 
@@ -333,8 +347,8 @@ public class AppHashHelper {
         // truncated into NUM_HASHED_BYTES
         hashSignature = Arrays.copyOf(hashSignature, NUM_HASHED_BYTES);
         // encode into Base64
-        String base64Hash = Base64.encodeToString(hashSignature,
-                Base64.NO_PADDING | Base64.NO_WRAP);
+        String base64Hash =
+                Base64.encodeToString(hashSignature, Base64.NO_PADDING | Base64.NO_WRAP);
         base64Hash = base64Hash.substring(0, NUM_BASE64_CHARS);
 
         return base64Hash;

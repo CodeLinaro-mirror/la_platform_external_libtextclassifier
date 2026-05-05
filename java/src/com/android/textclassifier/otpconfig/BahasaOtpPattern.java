@@ -16,18 +16,18 @@ final class BahasaOtpPattern {
     /**
      * A list of regular expressions representing words found in an OTP context.
      */
-    static final String[] STRONG_CONTEXT_WORDS_PATTERNS = new String[]{
-            "otp",
-            "one\\stime\\spassword",
-            "verifikasi\\skode",
-            "verification\\scode",
-            "gunakan\\s(?:pin|kode)",
-            "pin\\s(?:untuk|utk)\\slogin",
-            "kode\\s(?:atur\\sulang|otentikasi|otorisasi|verifikasi|untuk|utk|rahasia|konfirmasi"
+    static final String[] STRONG_CONTEXT_WORDS_PATTERNS =
+            new String[] {
+                "otp",
+                "one\\stime\\spassword",
+                "verifikasi\\skode",
+                "verification\\scode",
+                "gunakan\\s(?:pin|kode)",
+                "pin\\s(?:untuk|utk)\\slogin",
+                "kode\\s(?:atur\\sulang|otentikasi|otorisasi|verifikasi|untuk|utk|rahasia|konfirmasi"
                     + "|token|sekali\\spakai|reset|keamanan)",
-            "(?:jangan|jgn)\\s(?:mem|meng)?(?:info|bagi|beri)(?:kan)?\\skode",
-    };
+                "(?:jangan|jgn)\\s(?:mem|meng)?(?:info|bagi|beri)(?:kan)?\\skode",
+            };
 
-    private BahasaOtpPattern() {
-    }
+    private BahasaOtpPattern() {}
 }

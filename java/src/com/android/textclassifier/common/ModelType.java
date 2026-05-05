@@ -17,27 +17,29 @@
 package com.android.textclassifier.common;
 
 import androidx.annotation.StringDef;
+
 import com.google.common.collect.ImmutableList;
+
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 
 /** Effectively an enum class to represent types of models. */
 public final class ModelType {
-  /** TextClassifier model types as String. */
-  @Retention(RetentionPolicy.SOURCE)
-  @StringDef({ANNOTATOR, LANG_ID, ACTIONS_SUGGESTIONS})
-  public @interface ModelTypeDef {}
+    /** TextClassifier model types as String. */
+    @Retention(RetentionPolicy.SOURCE)
+    @StringDef({ANNOTATOR, LANG_ID, ACTIONS_SUGGESTIONS})
+    public @interface ModelTypeDef {}
 
-  public static final String ANNOTATOR = "annotator";
-  public static final String LANG_ID = "lang_id";
-  public static final String ACTIONS_SUGGESTIONS = "actions_suggestions";
+    public static final String ANNOTATOR = "annotator";
+    public static final String LANG_ID = "lang_id";
+    public static final String ACTIONS_SUGGESTIONS = "actions_suggestions";
 
-  public static final ImmutableList<String> VALUES =
-      ImmutableList.of(ANNOTATOR, LANG_ID, ACTIONS_SUGGESTIONS);
+    public static final ImmutableList<String> VALUES =
+            ImmutableList.of(ANNOTATOR, LANG_ID, ACTIONS_SUGGESTIONS);
 
-  public static ImmutableList<String> values() {
-    return VALUES;
-  }
+    public static ImmutableList<String> values() {
+        return VALUES;
+    }
 
-  private ModelType() {}
+    private ModelType() {}
 }

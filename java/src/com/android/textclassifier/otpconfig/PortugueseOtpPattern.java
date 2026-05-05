@@ -20,60 +20,62 @@ final class PortugueseOtpPattern {
     /**
      * A list of regular expressions representing words found in an OTP context.
      */
-    static final String[] STRONG_CONTEXT_WORDS_PATTERNS = new String[]{
-            "c[oó]digo\\sde\\s(?:acesso|ativa[cç][aã]o|autentica[cç][aã]o|autoriza[cç][aã]o"
+    static final String[] STRONG_CONTEXT_WORDS_PATTERNS =
+            new String[] {
+                "c[oó]digo\\sde\\s(?:acesso|ativa[cç][aã]o|autentica[cç][aã]o|autoriza[cç][aã]o"
                     + "|confirma[cç][aã]o|identifica[cç][aã]o|inscri[cç][aã]o|login"
                     + "|recupera[cç][aã]o|redefini[cç][aã]o|registro|seguran[cç]a|valida[cç][aã]o"
                     + "|verifica[cç][aã]o|verificador)",
-            "c[oó]digo\\s(?:de\\slibera[cç][aã]o\\sde\\sacesso|para\\sacesso|privado|secreto"
-                    + "|tan|tempor[aá]rio|[uú]nico)",
-            "chave\\stempor[aá]ria",
-            "otp",
-            "pin\\sde\\sconfirma[cç][aã]o",
-            "senha\\s(?:de\\sacesso|de\\sverifica[cç][aã]o|para\\s(?:o\\s)?desbloqueio"
-                    + "|tempor[aá]ria)",
-            "token\\sde\\s(?:acesso|valida[cç][aã]o)",
-            "token\\spara\\svalida[cç][aã]o",
-            "verification\\scode",
-    };
+                "c[oó]digo\\s(?:de\\slibera[cç][aã]o\\sde\\sacesso|para\\sacesso|privado|secreto"
+                        + "|tan|tempor[aá]rio|[uú]nico)",
+                "chave\\stempor[aá]ria",
+                "otp",
+                "pin\\sde\\sconfirma[cç][aã]o",
+                "senha\\s(?:de\\sacesso|de\\sverifica[cç][aã]o|para\\s(?:o\\s)?desbloqueio"
+                        + "|tempor[aá]ria)",
+                "token\\sde\\s(?:acesso|valida[cç][aã]o)",
+                "token\\spara\\svalida[cç][aã]o",
+                "verification\\scode",
+            };
 
     /**
      * A list of potential keywords in an OTP message.
      * This alone is not a strong indicator. It is paired with a list of supporting context words.
      * A message should match at least one of the keywords from each list to be considered an OTP.
      */
-    static final String[] DEPENDENT_TARGET_WORDS_PATTERNS = new String[]{
-            "(?:sua|tua|esta|essa)\\ssenha",
-            "c[oó]digo",
-            // action + code/password
-            "(?:copie|digite|envie|informe|insira|use|utilize)\\s"
-                    + "(?:a\\ssenha|o\\sc[oó]digo|seu\\sc[oó]digo)",
-            "seu\\stoken",
-    };
+    static final String[] DEPENDENT_TARGET_WORDS_PATTERNS =
+            new String[] {
+                "(?:sua|tua|esta|essa)\\ssenha",
+                "c[oó]digo",
+                // action + code/password
+                "(?:copie|digite|envie|informe|insira|use|utilize)\\s"
+                        + "(?:a\\ssenha|o\\sc[oó]digo|seu\\sc[oó]digo)",
+                "seu\\stoken",
+            };
 
     /**
      * A list of supporting context words that are usually present in an OTP message.
      * This list is paired with a list of target words. The co-occurrence of both target and context
      * words yield a strong signal when determining an OTP.
      */
-    static final String[] DEPENDENT_CONTEXT_WORDS_PATTERNS = new String[]{
-            "autentique\\ssua\\sopera[cç][aã]o",
-            "autenticidade", // authenticity
-            "expira", // expires
-            "identidade", // identity
-            "n[aã]o\\s(?:(?:o\\s)?compartilhe|divulgue|informe|repasse)", // do not share
-            "nunca\\scompartilhe", // never share
-            "para\\s(?:o\\s)?(?:acessar|ativa[cç][aã]o|ativar|autentica[cç][aã]o|autenticar"
-                    + "|autorizar|concluir|confirma[cç][aã]o|confirmar|continuar|desbloqueio"
-                    + "|recuperar|redefini[cç][aã]o)|redefinir|valida[cç][aã]o|validar"
-                    + "|verifica[cç][aã]o|verificar", // to authenticate/confirm/validate/...
-            "seguran[cç]a\\sda\\sentrega", // delivery security
-            "(?:seu|teu)\\scadastro", // your registration
-            "sua\\s(?:conta|seguran[cç]a|valida[cç][aã]o)", // your account/your security
-            "validade", // validity
-            "v[aá]lido\\s(?:nos\\spr[oó]ximos|por)", // valid for
-    };
+    static final String[] DEPENDENT_CONTEXT_WORDS_PATTERNS =
+            new String[] {
+                "autentique\\ssua\\sopera[cç][aã]o",
+                "autenticidade", // authenticity
+                "expira", // expires
+                "identidade", // identity
+                "n[aã]o\\s(?:(?:o\\s)?compartilhe|divulgue|informe|repasse)", // do not share
+                "nunca\\scompartilhe", // never share
+                "para\\s(?:o\\s)?(?:acessar|ativa[cç][aã]o|ativar|autentica[cç][aã]o|autenticar"
+                        + "|autorizar|concluir|confirma[cç][aã]o|confirmar|continuar|desbloqueio"
+                        + "|recuperar|redefini[cç][aã]o)|redefinir|valida[cç][aã]o|validar"
+                        + "|verifica[cç][aã]o|verificar", // to authenticate/confirm/validate/...
+                "seguran[cç]a\\sda\\sentrega", // delivery security
+                "(?:seu|teu)\\scadastro", // your registration
+                "sua\\s(?:conta|seguran[cç]a|valida[cç][aã]o)", // your account/your security
+                "validade", // validity
+                "v[aá]lido\\s(?:nos\\spr[oó]ximos|por)", // valid for
+            };
 
-    private PortugueseOtpPattern() {
-    }
+    private PortugueseOtpPattern() {}
 }

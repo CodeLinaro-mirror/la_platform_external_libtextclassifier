@@ -52,17 +52,18 @@ public class TextClassifierSmsWebOtpHandler {
             ThreadLocal.withInitial(() -> WEBOTP_PATTERN.matcher(""));
     private static final ArrayList<String> NO_OTP_TRUSTED_PACKAGES = new ArrayList<>();
 
-    public static void addLink(@NonNull TextLinks.Request request,
+    public static void addLink(
+            @NonNull TextLinks.Request request,
             @NonNull TextLinks.Builder builder,
             @NonNull Context context) {
         final String text = request.getText().toString();
         Matcher matcher = WEBOTP_MATCHER_CACHE.get().reset(text);
         if (matcher.find()) {
-            final Map<String, Float> entityScores = Collections.singletonMap(
-                    TextClassifierUtils.TYPE_SMS_WEB_OTP, 1f);
+            final Map<String, Float> entityScores =
+                    Collections.singletonMap(TextClassifierUtils.TYPE_SMS_WEB_OTP, 1f);
             String domain = matcher.group(1);
-            ArrayList<String> otpTrustedPackages = getOtpTrustedPackages(context,
-                    request.getCallingPackageName(), domain);
+            ArrayList<String> otpTrustedPackages =
+                    getOtpTrustedPackages(context, request.getCallingPackageName(), domain);
             Bundle webOtpExtra = new Bundle();
             if (!otpTrustedPackages.isEmpty()) {
                 ExtrasUtils.putOtpTrustedPackagesExtra(webOtpExtra, otpTrustedPackages);
@@ -74,8 +75,8 @@ public class TextClassifierSmsWebOtpHandler {
     // Returns a list of trusted packages who can view or receive a Web OTP containing the
     // specified `domain`.
     // Returns an empty list if no trusted packages should view the Web OTP.
-    private static ArrayList<String> getOtpTrustedPackages(@NonNull Context context,
-            @Nullable String callingPackage, @NonNull String domain) {
+    private static ArrayList<String> getOtpTrustedPackages(
+            @NonNull Context context, @Nullable String callingPackage, @NonNull String domain) {
         Set<String> otpTrustedPackages = new ArraySet<String>();
         try {
             UserManager userManager = context.getSystemService(UserManager.class);
@@ -87,8 +88,8 @@ public class TextClassifierSmsWebOtpHandler {
                 SortedSet<DomainOwner> verifiedOwners =
                         domainVerificationManager.getVerifiedOwnersForDomain(domain);
                 for (DomainOwner owner : verifiedOwners) {
-                    if (TextClassifierUtils.hasPackageVisibility(context, callingPackage,
-                            owner.getPackageName())) {
+                    if (TextClassifierUtils.hasPackageVisibility(
+                            context, callingPackage, owner.getPackageName())) {
                         otpTrustedPackages.add(owner.getPackageName());
                     }
                 }

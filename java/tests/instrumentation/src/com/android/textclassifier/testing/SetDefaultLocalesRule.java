@@ -17,25 +17,26 @@
 package com.android.textclassifier.testing;
 
 import android.os.LocaleList;
+
 import org.junit.rules.ExternalResource;
 
 public class SetDefaultLocalesRule extends ExternalResource {
 
-  private LocaleList originalValue;
+    private LocaleList originalValue;
 
-  @Override
-  protected void before() throws Throwable {
-    super.before();
-    originalValue = LocaleList.getDefault();
-  }
+    @Override
+    protected void before() throws Throwable {
+        super.before();
+        originalValue = LocaleList.getDefault();
+    }
 
-  public void set(LocaleList newValue) {
-    LocaleList.setDefault(newValue);
-  }
+    public void set(LocaleList newValue) {
+        LocaleList.setDefault(newValue);
+    }
 
-  @Override
-  protected void after() {
-    super.after();
-    LocaleList.setDefault(originalValue);
-  }
+    @Override
+    protected void after() {
+        super.after();
+        LocaleList.setDefault(originalValue);
+    }
 }

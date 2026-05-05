@@ -35,8 +35,8 @@ final class EnglishOtpPattern {
          * Matches between 4 and 8 otp chars, with dashes in between. Here, we are assuming an OTP
          * code is 4-8 characters long. The last char must not be followed by a dash.
          */
-        final String FOUR_TO_EIGHT_DIGITS_POTENTIALLY_WITH_DASH = format("%s{3,7}%s",
-                OTP_CHAR_WITH_DASH, OTP_CHAR);
+        final String FOUR_TO_EIGHT_DIGITS_POTENTIALLY_WITH_DASH =
+                format("%s{3,7}%s", OTP_CHAR_WITH_DASH, OTP_CHAR);
 
         /* A regex matching two pairs of 3 digits (ex "123 456") */
         final String SIX_DIGITS_WITH_SPACE = "\\d{3}\\s\\d{3}";
@@ -50,8 +50,13 @@ final class EnglishOtpPattern {
          * 3. Match END.
          * Examples: "6454", " 345 678.", "[YDT-3456]"
          */
-        OTP_PATTERN = format("%s(%s|%s)%s",
-                START, FOUR_TO_EIGHT_DIGITS_POTENTIALLY_WITH_DASH, SIX_DIGITS_WITH_SPACE, END);
+        OTP_PATTERN =
+                format(
+                        "%s(%s|%s)%s",
+                        START,
+                        FOUR_TO_EIGHT_DIGITS_POTENTIALLY_WITH_DASH,
+                        SIX_DIGITS_WITH_SPACE,
+                        END);
     }
 
     static final String FALSE_POSITIVE_PATTERN;
@@ -70,16 +75,21 @@ final class EnglishOtpPattern {
          * digit years. It makes the following assumptions: Dates and months will never be higher
          * than 39. If a four-digit year is used, the leading digit will be 1 or 2.
          */
-        final String DATE_PATTERN = format(
-                // DD/MM/(YY)YY, MM/DD/(YY)YY, DD-MM-(YY)YY, MM-DD-(YY)YY, DD.MM.YYYY, MM.DD.YYYY
-                "(?:[0-3]?\\d[-/\\.][0-3]?\\d[-/\\.](?:[12]\\d)?\\d{2}" +
-                        // YYYY-MM-DD, YYYY/MM/DD, YYYY.MM.DD
-                        "|(?:[12]\\d)?\\d{2}[-/\\.][0-3]?\\d[-/\\.][0-3]?\\d" +
-                        // DD MMM (YY)YY, DD-MMM-(YY)YY, DD/MMM/(YY)YY
-                        "|[0-3]?\\d[-\\s/]%s[-\\s/](?:[12]\\d)?\\d{2}" +
-                        // MMM DD(,) (YY)YY
-                        "|%s\\s[0-3]?\\d,?\\s(?:[12]\\d)?\\d{2})",
-                MONTH_PATTERN, MONTH_PATTERN);
+        final String DATE_PATTERN =
+                format(
+                        // DD/MM/(YY)YY, MM/DD/(YY)YY, DD-MM-(YY)YY, MM-DD-(YY)YY, DD.MM.YYYY,
+                        // MM.DD.YYYY
+                        "(?:[0-3]?\\d[-/\\.][0-3]?\\d[-/\\.](?:[12]\\d)?\\d{2}"
+                                +
+                                // YYYY-MM-DD, YYYY/MM/DD, YYYY.MM.DD
+                                "|(?:[12]\\d)?\\d{2}[-/\\.][0-3]?\\d[-/\\.][0-3]?\\d"
+                                +
+                                // DD MMM (YY)YY, DD-MMM-(YY)YY, DD/MMM/(YY)YY
+                                "|[0-3]?\\d[-\\s/]%s[-\\s/](?:[12]\\d)?\\d{2}"
+                                +
+                                // MMM DD(,) (YY)YY
+                                "|%s\\s[0-3]?\\d,?\\s(?:[12]\\d)?\\d{2})",
+                        MONTH_PATTERN, MONTH_PATTERN);
 
         /*
          * Matches phone numbers.
@@ -107,38 +117,44 @@ final class EnglishOtpPattern {
          * A combination of common false positives. These matches are expected to be longer than
          * (or equal in length to) OTP matches.
          */
-        FALSE_POSITIVE_PATTERN = format("%s(%s|%s|%s|%s)%s",
-                START, DATE_PATTERN, PHONE_NUMBER_PATTERN, CURRENCY_AMOUNT_PATTERN,
-                LAST_DIGITS_OF_IDENTIFIER, END);
+        FALSE_POSITIVE_PATTERN =
+                format(
+                        "%s(%s|%s|%s|%s)%s",
+                        START,
+                        DATE_PATTERN,
+                        PHONE_NUMBER_PATTERN,
+                        CURRENCY_AMOUNT_PATTERN,
+                        LAST_DIGITS_OF_IDENTIFIER,
+                        END);
     }
 
     /**
      * A list of regular expressions representing words found in an OTP context (non-case-sensitive)
      * Note: TAN is short for Transaction Authentication Number
      */
-    static final String[] STRONG_CONTEXT_WORDS_PATTERNS = new String[]{
-            "tan",
-            "otp",
-            "2fa",
-            "(?:two|2)[-\\s]?factor",
-            "log[-\\s]?in[-\\s]?code",
-            "authentication[-\\s]?code",
-            "secret[-\\s]?(code|pin|key)",
-            "verification[-\\s]?(code|pin|number)",
-            "one[-\\s]?time[-\\s]?(password|passkey|passcode|key|token|pin|code|mpin|verification)",
-            "access[-\\s]?code",
-            "validatation[-\\s]?code",
-            "(reset|confirmation|secure|security)[-\\s]?(code|pin|passcode)",
-            "(?:activation|authorization|identification|setup)\\scode",
-            // Match 'code' word that is not followed by alphanumerics, because they tend to be
-            // vouchers or promo code (e.g., code 743a, or code:bzy6)
-            "code(?!:?\\s?(?:[a-zA-Z]{1,10}\\d|\\d{1,10}[a-zA-Z]))",
-            "your\\scode\\sfor",
-            "here\\sis\\syour\\s.{1,20}(?:pin|code)",
-            "your\\s.{1,20}(?:pin|code)(?:\\sis|:)\\s?(?:\\d{4,8}|\\d{3}[\\s-]\\d{3})",
-            "(?:\\d{4,8}|\\d{3}[\\s-]\\d{3})\\sis\\syour\\s.{1,20}code",
-    };
+    static final String[] STRONG_CONTEXT_WORDS_PATTERNS =
+            new String[] {
+                "tan",
+                "otp",
+                "2fa",
+                "(?:two|2)[-\\s]?factor",
+                "log[-\\s]?in[-\\s]?code",
+                "authentication[-\\s]?code",
+                "secret[-\\s]?(code|pin|key)",
+                "verification[-\\s]?(code|pin|number)",
+                "one[-\\s]?time[-\\s]?(password|passkey|passcode|key|token|pin|code|mpin|verification)",
+                "access[-\\s]?code",
+                "validatation[-\\s]?code",
+                "(reset|confirmation|secure|security)[-\\s]?(code|pin|passcode)",
+                "(?:activation|authorization|identification|setup)\\scode",
+                // Match 'code' word that is not followed by alphanumerics, because they tend to be
+                // vouchers or promo code (e.g., code 743a, or code:bzy6)
+                "code(?!:?\\s?(?:[a-zA-Z]{1,10}\\d|\\d{1,10}[a-zA-Z]))",
+                "your\\scode\\sfor",
+                "here\\sis\\syour\\s.{1,20}(?:pin|code)",
+                "your\\s.{1,20}(?:pin|code)(?:\\sis|:)\\s?(?:\\d{4,8}|\\d{3}[\\s-]\\d{3})",
+                "(?:\\d{4,8}|\\d{3}[\\s-]\\d{3})\\sis\\syour\\s.{1,20}code",
+            };
 
-    private EnglishOtpPattern() {
-    }
+    private EnglishOtpPattern() {}
 }

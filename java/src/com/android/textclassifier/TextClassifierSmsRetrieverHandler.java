@@ -43,8 +43,7 @@ import java.util.Map;
 public class TextClassifierSmsRetrieverHandler {
     private static final int HASH_LENGTH = 11;
 
-    @VisibleForTesting
-    protected static boolean bypassPackageVisibilityForTesting = false;
+    @VisibleForTesting protected static boolean bypassPackageVisibilityForTesting = false;
 
     /**
      * Analyzes the given text for an SMS Retriever app hash and, if found, adds a
@@ -66,7 +65,8 @@ public class TextClassifierSmsRetrieverHandler {
      * @param context The {@link Context} used to access system services like
      *                {@code PackageManager} for loading app hashes if they are not already cached.
      */
-    public static void addLink(@NonNull TextLinks.Request request,
+    public static void addLink(
+            @NonNull TextLinks.Request request,
             @NonNull TextLinks.Builder builder,
             @NonNull Context context) {
         AppHashHelper.ensureLoaded(context);
@@ -74,8 +74,8 @@ public class TextClassifierSmsRetrieverHandler {
         if (packageName == null) {
             return;
         }
-        final Map<String, Float> entityScores = Collections.singletonMap(
-                TextClassifierUtils.TYPE_SMS_RETRIEVER_OTP, 1f);
+        final Map<String, Float> entityScores =
+                Collections.singletonMap(TextClassifierUtils.TYPE_SMS_RETRIEVER_OTP, 1f);
         Bundle extras = new Bundle();
         ExtrasUtils.putAppHashMatchedPackageNameExtra(extras, packageName);
         builder.addLink(0, 0, entityScores, extras);
@@ -83,8 +83,8 @@ public class TextClassifierSmsRetrieverHandler {
 
     @VisibleForTesting
     @Nullable
-    protected static String findSmsRetrieverPackageName(@NonNull Context context,
-            @NonNull TextLinks.Request request) {
+    protected static String findSmsRetrieverPackageName(
+            @NonNull Context context, @NonNull TextLinks.Request request) {
         String text = request.getText().toString();
         if (text.length() < HASH_LENGTH) {
             return null;
@@ -92,20 +92,21 @@ public class TextClassifierSmsRetrieverHandler {
         for (int i = text.length() - HASH_LENGTH; i >= 0; i--) {
             String sub = text.substring(i, i + HASH_LENGTH);
             String packageName = AppHashHelper.getPackageNameForHash(sub);
-            if (packageName != null && hasPackageVisibility(context,
-                    request.getCallingPackageName(), packageName)) {
+            if (packageName != null
+                    && hasPackageVisibility(
+                            context, request.getCallingPackageName(), packageName)) {
                 return packageName;
             }
         }
         return null;
     }
 
-    private static boolean hasPackageVisibility(Context context, String callingPackageName,
-            String targetPackageName) {
+    private static boolean hasPackageVisibility(
+            Context context, String callingPackageName, String targetPackageName) {
         if (bypassPackageVisibilityForTesting) {
             return true;
         }
-        return TextClassifierUtils.hasPackageVisibility(context, callingPackageName,
-                targetPackageName);
+        return TextClassifierUtils.hasPackageVisibility(
+                context, callingPackageName, targetPackageName);
     }
 }

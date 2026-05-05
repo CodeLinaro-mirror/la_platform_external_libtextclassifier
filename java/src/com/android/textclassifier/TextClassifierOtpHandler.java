@@ -40,7 +40,8 @@ class TextClassifierOtpHandler {
      * @param detectedLanguageTags The language tags of the text.
      * @param builder              TextLinks builder object to whom the OTP link to be added.
      */
-    public static void addOtpLink(@NonNull String text,
+    public static void addOtpLink(
+            @NonNull String text,
             @NonNull TextLinks.Builder builder,
             @NonNull List<String> detectedLanguageTags) {
         if (!OtpDetector.containsOtp(text, detectedLanguageTags)) {
@@ -51,6 +52,5 @@ class TextClassifierOtpHandler {
         builder.addLink(0, 0, entityScores, new Bundle());
     }
 
-    private TextClassifierOtpHandler() {
-    }
+    private TextClassifierOtpHandler() {}
 }

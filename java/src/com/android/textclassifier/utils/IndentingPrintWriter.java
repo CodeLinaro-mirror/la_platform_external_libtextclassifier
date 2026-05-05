@@ -18,6 +18,7 @@ package com.android.textclassifier.utils;
 
 import com.google.common.base.Preconditions;
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
+
 import java.io.PrintWriter;
 
 /**
@@ -26,57 +27,57 @@ import java.io.PrintWriter;
  * @see PrintWriter
  */
 public final class IndentingPrintWriter {
-  static final String SINGLE_INDENT = "  ";
+    static final String SINGLE_INDENT = "  ";
 
-  private final PrintWriter writer;
-  private final StringBuilder indentBuilder = new StringBuilder();
-  private String currentIndent = "";
+    private final PrintWriter writer;
+    private final StringBuilder indentBuilder = new StringBuilder();
+    private String currentIndent = "";
 
-  public IndentingPrintWriter(PrintWriter writer) {
-    this.writer = Preconditions.checkNotNull(writer);
-  }
+    public IndentingPrintWriter(PrintWriter writer) {
+        this.writer = Preconditions.checkNotNull(writer);
+    }
 
-  /** Prints a string. */
-  @CanIgnoreReturnValue
-  public IndentingPrintWriter println(String string) {
-    writer.print(currentIndent);
-    writer.print(string);
-    writer.println();
-    return this;
-  }
+    /** Prints a string. */
+    @CanIgnoreReturnValue
+    public IndentingPrintWriter println(String string) {
+        writer.print(currentIndent);
+        writer.print(string);
+        writer.println();
+        return this;
+    }
 
-  /** Prints a empty line */
-  @CanIgnoreReturnValue
-  public IndentingPrintWriter println() {
-    writer.println();
-    return this;
-  }
+    /** Prints a empty line */
+    @CanIgnoreReturnValue
+    public IndentingPrintWriter println() {
+        writer.println();
+        return this;
+    }
 
-  /** Increases indents for subsequent texts. */
-  @CanIgnoreReturnValue
-  public IndentingPrintWriter increaseIndent() {
-    indentBuilder.append(SINGLE_INDENT);
-    currentIndent = indentBuilder.toString();
-    return this;
-  }
+    /** Increases indents for subsequent texts. */
+    @CanIgnoreReturnValue
+    public IndentingPrintWriter increaseIndent() {
+        indentBuilder.append(SINGLE_INDENT);
+        currentIndent = indentBuilder.toString();
+        return this;
+    }
 
-  /** Decreases indents for subsequent texts. */
-  @CanIgnoreReturnValue
-  public IndentingPrintWriter decreaseIndent() {
-    indentBuilder.delete(0, SINGLE_INDENT.length());
-    currentIndent = indentBuilder.toString();
-    return this;
-  }
+    /** Decreases indents for subsequent texts. */
+    @CanIgnoreReturnValue
+    public IndentingPrintWriter decreaseIndent() {
+        indentBuilder.delete(0, SINGLE_INDENT.length());
+        currentIndent = indentBuilder.toString();
+        return this;
+    }
 
-  /** Prints a key-valued pair. */
-  @CanIgnoreReturnValue
-  public IndentingPrintWriter printPair(String key, Object value) {
-    println(String.format("%s=%s", key, String.valueOf(value)));
-    return this;
-  }
+    /** Prints a key-valued pair. */
+    @CanIgnoreReturnValue
+    public IndentingPrintWriter printPair(String key, Object value) {
+        println(String.format("%s=%s", key, String.valueOf(value)));
+        return this;
+    }
 
-  /** Flushes the stream. */
-  public void flush() {
-    writer.flush();
-  }
+    /** Flushes the stream. */
+    public void flush() {
+        writer.flush();
+    }
 }

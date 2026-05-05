@@ -21,35 +21,35 @@ final class JapaneseOtpPattern {
     /**
      * A list of regular expressions representing words found in an OTP context.
      */
-    static final String[] STRONG_CONTEXT_WORDS_PATTERNS = new String[]{
-            "(?:認証|確認|検証|セキュリティ|パス|\\d桁の)コード",
-            "ワンタイムパスワード",
-            "認証番号",
-    };
+    static final String[] STRONG_CONTEXT_WORDS_PATTERNS =
+            new String[] {
+                "(?:認証|確認|検証|セキュリティ|パス|\\d桁の)コード", "ワンタイムパスワード", "認証番号",
+            };
 
     /**
      * A list of potential keywords in an OTP message.
      * This alone is not a strong indicator. It is paired with a list of supporting context words.
      * A message should match at least one of the keywords from each list to be considered an OTP.
      */
-    static final String[] DEPENDENT_TARGET_WORDS_PATTERNS = new String[]{
-            "コード", // "Code"
-            "パスワード", // "Password"
-            "ワンタイム", // "One-time"
-    };
+    static final String[] DEPENDENT_TARGET_WORDS_PATTERNS =
+            new String[] {
+                "コード", // "Code"
+                "パスワード", // "Password"
+                "ワンタイム", // "One-time"
+            };
 
     /**
      * A list of supporting context words that are usually present in an OTP message.
      * This list is paired with a list of target words. The co-occurrence of both target and context
      * words yield a strong signal when determining an OTP.
      */
-    static final String[] DEPENDENT_CONTEXT_WORDS_PATTERNS = new String[]{
-            "共有しないでください", // "Please do not share"
-            "認証", // "Authentication"
-            "入力してください", // "Please enter"
-            "有効期限", // "Validity/expiration date/time"
-    };
+    static final String[] DEPENDENT_CONTEXT_WORDS_PATTERNS =
+            new String[] {
+                "共有しないでください", // "Please do not share"
+                "認証", // "Authentication"
+                "入力してください", // "Please enter"
+                "有効期限", // "Validity/expiration date/time"
+            };
 
-    private JapaneseOtpPattern() {
-    }
+    private JapaneseOtpPattern() {}
 }

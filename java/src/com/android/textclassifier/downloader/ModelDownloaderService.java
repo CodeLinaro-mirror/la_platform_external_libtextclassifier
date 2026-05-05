@@ -19,27 +19,30 @@ package com.android.textclassifier.downloader;
 import android.app.Service;
 import android.content.Intent;
 import android.os.IBinder;
+
 import com.android.textclassifier.common.TextClassifierServiceExecutors;
 import com.android.textclassifier.common.base.TcLog;
 
 /** Service to expose IModelDownloaderService. */
 public final class ModelDownloaderService extends Service {
-  private static final String TAG = "ModelDownloaderService";
+    private static final String TAG = "ModelDownloaderService";
 
-  private IBinder iBinder;
+    private IBinder iBinder;
 
-  @Override
-  public void onCreate() {
-    super.onCreate();
-    this.iBinder =
-        new ModelDownloaderServiceImpl(
-            /* bgExecutorService= */ TextClassifierServiceExecutors.getDownloaderExecutor(),
-            /* transportExecutorService= */ TextClassifierServiceExecutors.getNetworkIOExecutor());
-  }
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        this.iBinder =
+                new ModelDownloaderServiceImpl(
+                        /* bgExecutorService= */ TextClassifierServiceExecutors
+                                .getDownloaderExecutor(),
+                        /* transportExecutorService= */ TextClassifierServiceExecutors
+                                .getNetworkIOExecutor());
+    }
 
-  @Override
-  public IBinder onBind(Intent intent) {
-    TcLog.d(TAG, "Binding to ModelDownloadService");
-    return iBinder;
-  }
+    @Override
+    public IBinder onBind(Intent intent) {
+        TcLog.d(TAG, "Binding to ModelDownloadService");
+        return iBinder;
+    }
 }

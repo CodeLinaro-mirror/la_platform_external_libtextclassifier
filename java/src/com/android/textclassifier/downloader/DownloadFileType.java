@@ -17,19 +17,20 @@
 package com.android.textclassifier.downloader;
 
 import androidx.annotation.IntDef;
+
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 
 /** Effectively an enum class to represent types of files to be downloaded. */
 final class DownloadFileType {
-  /** File types to be downloaded for TextClassifier. */
-  @Retention(RetentionPolicy.SOURCE)
-  @IntDef({UNKNOWN, MANIFEST, MODEL})
-  public @interface DownloadFileTypeDef {}
+    /** File types to be downloaded for TextClassifier. */
+    @Retention(RetentionPolicy.SOURCE)
+    @IntDef({UNKNOWN, MANIFEST, MODEL})
+    public @interface DownloadFileTypeDef {}
 
-  public static final int UNKNOWN = 0;
-  public static final int MANIFEST = 1;
-  public static final int MODEL = 2;
+    public static final int UNKNOWN = 0;
+    public static final int MANIFEST = 1;
+    public static final int MODEL = 2;
 
-  private DownloadFileType() {}
+    private DownloadFileType() {}
 }

@@ -19,8 +19,10 @@ package com.android.textclassifier.common.logging;
 import static com.google.common.truth.Truth.assertThat;
 
 import android.view.textclassifier.TextClassifier;
+
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
+
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -28,26 +30,27 @@ import org.junit.runner.RunWith;
 @RunWith(AndroidJUnit4.class)
 public class TextClassificationContextTest {
 
-  @Test
-  public void minimumObject() {
-    TextClassificationContext textClassificationContext =
-        new TextClassificationContext.Builder("pkg", TextClassifier.WIDGET_TYPE_EDITTEXT).build();
+    @Test
+    public void minimumObject() {
+        TextClassificationContext textClassificationContext =
+                new TextClassificationContext.Builder("pkg", TextClassifier.WIDGET_TYPE_EDITTEXT)
+                        .build();
 
-    assertThat(textClassificationContext.getPackageName()).isEqualTo("pkg");
-    assertThat(textClassificationContext.getWidgetType())
-        .isEqualTo(TextClassifier.WIDGET_TYPE_EDITTEXT);
-  }
+        assertThat(textClassificationContext.getPackageName()).isEqualTo("pkg");
+        assertThat(textClassificationContext.getWidgetType())
+                .isEqualTo(TextClassifier.WIDGET_TYPE_EDITTEXT);
+    }
 
-  @Test
-  public void fullObject() {
-    TextClassificationContext textClassificationContext =
-        new TextClassificationContext.Builder("pkg", TextClassifier.WIDGET_TYPE_EDITTEXT)
-            .setWidgetVersion("v1")
-            .build();
+    @Test
+    public void fullObject() {
+        TextClassificationContext textClassificationContext =
+                new TextClassificationContext.Builder("pkg", TextClassifier.WIDGET_TYPE_EDITTEXT)
+                        .setWidgetVersion("v1")
+                        .build();
 
-    assertThat(textClassificationContext.getPackageName()).isEqualTo("pkg");
-    assertThat(textClassificationContext.getWidgetType())
-        .isEqualTo(TextClassifier.WIDGET_TYPE_EDITTEXT);
-    assertThat(textClassificationContext.getWidgetVersion()).isEqualTo("v1");
-  }
+        assertThat(textClassificationContext.getPackageName()).isEqualTo("pkg");
+        assertThat(textClassificationContext.getWidgetType())
+                .isEqualTo(TextClassifier.WIDGET_TYPE_EDITTEXT);
+        assertThat(textClassificationContext.getWidgetVersion()).isEqualTo("v1");
+    }
 }

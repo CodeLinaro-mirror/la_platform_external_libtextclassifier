@@ -18,8 +18,6 @@ package com.android.textclassifier;
 import static android.os.Build.VERSION_CODES.BAKLAVA;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
 
 import android.content.Context;
 import android.platform.test.annotations.RequiresFlagsEnabled;
@@ -31,10 +29,7 @@ import androidx.test.filters.SdkSuppress;
 
 import com.android.textclassifier.utils.TextClassifierUtils;
 
-import org.junit.After;
 import org.junit.Assert;
-import org.junit.Before;
-import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -44,7 +39,8 @@ import java.util.List;
 @SdkSuppress(minSdkVersion = BAKLAVA)
 @RequiresFlagsEnabled({
     com.android.internal.telephony.flags.Flags.FLAG_REDACT_OTP_SMS_API,
-    android.view.flags.Flags.FLAG_REDACT_WEB_OTP_SMS_API})
+    android.view.flags.Flags.FLAG_REDACT_WEB_OTP_SMS_API
+})
 public class TextClassifierSmsWebOtpHandlerTest {
     private Context context = ApplicationProvider.getApplicationContext();
 
@@ -66,9 +62,10 @@ public class TextClassifierSmsWebOtpHandlerTest {
         Assert.assertEquals("Exactly one entity should be added", 1, link.getEntityCount());
         assertEquals(TextClassifierUtils.TYPE_SMS_WEB_OTP, link.getEntity(0));
 
-        assertEquals(null,
-                link.getExtras().getStringArrayList(
-                        TextClassifierUtils.EXTRA_OTP_TRUSTED_PACKAGES));
+        assertEquals(
+                null,
+                link.getExtras()
+                        .getStringArrayList(TextClassifierUtils.EXTRA_OTP_TRUSTED_PACKAGES));
     }
 
     @Test

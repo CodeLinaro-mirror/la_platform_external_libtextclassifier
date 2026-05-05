@@ -18,44 +18,45 @@ package com.android.textclassifier;
 
 import com.android.textclassifier.common.ModelFile;
 import com.android.textclassifier.common.ModelType;
+
 import java.io.File;
 import java.io.IOException;
 
 /** Utils to access test data files. */
 public final class TestDataUtils {
-  private static final String TEST_ANNOTATOR_MODEL_PATH = "testdata/annotator.model";
-  private static final String TEST_ACTIONS_MODEL_PATH = "testdata/actions.model";
-  private static final String TEST_LANGID_MODEL_PATH = "testdata/langid.model";
+    private static final String TEST_ANNOTATOR_MODEL_PATH = "testdata/annotator.model";
+    private static final String TEST_ACTIONS_MODEL_PATH = "testdata/actions.model";
+    private static final String TEST_LANGID_MODEL_PATH = "testdata/langid.model";
 
-  /** Returns the root folder that contains the test data. */
-  private static File getTestDataFolder() {
-    return new File("/data/local/tmp/TextClassifierServiceTest/");
-  }
+    /** Returns the root folder that contains the test data. */
+    private static File getTestDataFolder() {
+        return new File("/data/local/tmp/TextClassifierServiceTest/");
+    }
 
-  public static File getTestAnnotatorModelFile() {
-    return new File(getTestDataFolder(), TEST_ANNOTATOR_MODEL_PATH);
-  }
+    public static File getTestAnnotatorModelFile() {
+        return new File(getTestDataFolder(), TEST_ANNOTATOR_MODEL_PATH);
+    }
 
-  public static ModelFile getTestAnnotatorModelFileWrapped() throws IOException {
-    return ModelFile.createFromRegularFile(getTestAnnotatorModelFile(), ModelType.ANNOTATOR);
-  }
+    public static ModelFile getTestAnnotatorModelFileWrapped() throws IOException {
+        return ModelFile.createFromRegularFile(getTestAnnotatorModelFile(), ModelType.ANNOTATOR);
+    }
 
-  public static File getTestActionsModelFile() {
-    return new File(getTestDataFolder(), TEST_ACTIONS_MODEL_PATH);
-  }
+    public static File getTestActionsModelFile() {
+        return new File(getTestDataFolder(), TEST_ACTIONS_MODEL_PATH);
+    }
 
-  public static ModelFile getTestActionsModelFileWrapped() throws IOException {
-    return ModelFile.createFromRegularFile(
-        getTestActionsModelFile(), ModelType.ACTIONS_SUGGESTIONS);
-  }
+    public static ModelFile getTestActionsModelFileWrapped() throws IOException {
+        return ModelFile.createFromRegularFile(
+                getTestActionsModelFile(), ModelType.ACTIONS_SUGGESTIONS);
+    }
 
-  public static File getLangIdModelFile() {
-    return new File(getTestDataFolder(), TEST_LANGID_MODEL_PATH);
-  }
+    public static File getLangIdModelFile() {
+        return new File(getTestDataFolder(), TEST_LANGID_MODEL_PATH);
+    }
 
-  public static ModelFile getLangIdModelFileWrapped() throws IOException {
-    return ModelFile.createFromRegularFile(getLangIdModelFile(), ModelType.LANG_ID);
-  }
+    public static ModelFile getLangIdModelFileWrapped() throws IOException {
+        return ModelFile.createFromRegularFile(getLangIdModelFile(), ModelType.LANG_ID);
+    }
 
-  private TestDataUtils() {}
+    private TestDataUtils() {}
 }

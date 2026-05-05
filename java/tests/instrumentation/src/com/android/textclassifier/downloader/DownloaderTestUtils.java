@@ -19,29 +19,31 @@ package com.android.textclassifier.downloader;
 import androidx.work.WorkInfo;
 import androidx.work.WorkManager;
 import androidx.work.WorkQuery;
+
 import com.google.common.collect.ImmutableList;
+
 import java.io.File;
 import java.util.List;
 
 /** Utils for downloader logic testing. */
 final class DownloaderTestUtils {
 
-  public static List<WorkInfo> queryWorkInfos(WorkManager workManager, String queueName)
-      throws Exception {
-    WorkQuery workQuery =
-        WorkQuery.Builder.fromUniqueWorkNames(ImmutableList.of(queueName)).build();
-    return workManager.getWorkInfos(workQuery).get();
-  }
-
-  // MoreFiles#deleteRecursively is not available for Android guava.
-  public static void deleteRecursively(File f) {
-    if (f.isDirectory()) {
-      for (File innerFile : f.listFiles()) {
-        deleteRecursively(innerFile);
-      }
+    public static List<WorkInfo> queryWorkInfos(WorkManager workManager, String queueName)
+            throws Exception {
+        WorkQuery workQuery =
+                WorkQuery.Builder.fromUniqueWorkNames(ImmutableList.of(queueName)).build();
+        return workManager.getWorkInfos(workQuery).get();
     }
-    f.delete();
-  }
 
-  private DownloaderTestUtils() {}
+    // MoreFiles#deleteRecursively is not available for Android guava.
+    public static void deleteRecursively(File f) {
+        if (f.isDirectory()) {
+            for (File innerFile : f.listFiles()) {
+                deleteRecursively(innerFile);
+            }
+        }
+        f.delete();
+    }
+
+    private DownloaderTestUtils() {}
 }

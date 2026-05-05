@@ -23,14 +23,14 @@ import android.view.textclassifier.TextClassificationSessionId;
 /** Utils class for helper functions to use in tests. */
 public final class TestingUtils {
 
-  /** Used a hack to create TextClassificationSessionId because its constructor is @hide. */
-  public static TextClassificationSessionId createTextClassificationSessionId(String sessionId) {
-    Parcel parcel = Parcel.obtain();
-    parcel.writeString(sessionId);
-    parcel.writeStrongBinder(new Binder());
-    parcel.setDataPosition(0);
-    return TextClassificationSessionId.CREATOR.createFromParcel(parcel);
-  }
+    /** Used a hack to create TextClassificationSessionId because its constructor is @hide. */
+    public static TextClassificationSessionId createTextClassificationSessionId(String sessionId) {
+        Parcel parcel = Parcel.obtain();
+        parcel.writeString(sessionId);
+        parcel.writeStrongBinder(new Binder());
+        parcel.setDataPosition(0);
+        return TextClassificationSessionId.CREATOR.createFromParcel(parcel);
+    }
 
-  private TestingUtils() {}
+    private TestingUtils() {}
 }

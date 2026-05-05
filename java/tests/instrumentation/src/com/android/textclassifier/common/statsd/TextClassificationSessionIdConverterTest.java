@@ -22,10 +22,13 @@ import android.view.textclassifier.SelectionEvent;
 import android.view.textclassifier.TextClassificationContext;
 import android.view.textclassifier.TextClassificationManager;
 import android.view.textclassifier.TextClassifier;
+
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
+
 import com.android.textclassifier.common.logging.TextClassificationSessionId;
+
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -33,26 +36,28 @@ import org.junit.runner.RunWith;
 @RunWith(AndroidJUnit4.class)
 public class TextClassificationSessionIdConverterTest {
 
-  @Test
-  public void testTextSelectionEvent_minimal() {
-    TextClassificationManager textClassificationManager =
-        ApplicationProvider.getApplicationContext()
-            .getSystemService(TextClassificationManager.class);
-    textClassificationManager.setTextClassifier(TextClassifier.NO_OP);
-    TextClassifier textClassifier =
-        textClassificationManager.createTextClassificationSession(
-            new TextClassificationContext.Builder("com.pkg", TextClassifier.WIDGET_TYPE_TEXTVIEW)
-                .build());
-    SelectionEvent startedEvent =
-        SelectionEvent.createSelectionStartedEvent(SelectionEvent.INVOCATION_LINK, /* start= */ 10);
+    @Test
+    public void testTextSelectionEvent_minimal() {
+        TextClassificationManager textClassificationManager =
+                ApplicationProvider.getApplicationContext()
+                        .getSystemService(TextClassificationManager.class);
+        textClassificationManager.setTextClassifier(TextClassifier.NO_OP);
+        TextClassifier textClassifier =
+                textClassificationManager.createTextClassificationSession(
+                        new TextClassificationContext.Builder(
+                                        "com.pkg", TextClassifier.WIDGET_TYPE_TEXTVIEW)
+                                .build());
+        SelectionEvent startedEvent =
+                SelectionEvent.createSelectionStartedEvent(
+                        SelectionEvent.INVOCATION_LINK, /* start= */ 10);
 
-    textClassifier.onSelectionEvent(startedEvent);
-    android.view.textclassifier.TextClassificationSessionId platformSessionId =
-        startedEvent.getSessionId();
-    TextClassificationSessionId textClassificationSessionId =
-        TextClassificationSessionIdConverter.fromPlatform(platformSessionId);
+        textClassifier.onSelectionEvent(startedEvent);
+        android.view.textclassifier.TextClassificationSessionId platformSessionId =
+                startedEvent.getSessionId();
+        TextClassificationSessionId textClassificationSessionId =
+                TextClassificationSessionIdConverter.fromPlatform(platformSessionId);
 
-    assertThat(textClassificationSessionId).isNotNull();
-    assertThat(textClassificationSessionId.getValue()).isEqualTo(platformSessionId.getValue());
-  }
+        assertThat(textClassificationSessionId).isNotNull();
+        assertThat(textClassificationSessionId.getValue()).isEqualTo(platformSessionId.getValue());
+    }
 }

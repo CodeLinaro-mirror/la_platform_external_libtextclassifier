@@ -65,7 +65,8 @@ public class TextClassifierUtils {
     }
 
     public static boolean isOtpClassificationEnabled() {
-        return isAtLeastB() && Flags.textClassifierChoiceApiEnabled()
+        return isAtLeastB()
+                && Flags.textClassifierChoiceApiEnabled()
                 && Flags.enableOtpInTextClassifiers();
     }
 
@@ -83,18 +84,21 @@ public class TextClassifierUtils {
      * final validation step once package has been successfully identified.
      */
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    public static boolean hasPackageVisibility(Context context, @Nullable String callingPackageName,
-            String targetPackageName) {
+    public static boolean hasPackageVisibility(
+            Context context, @Nullable String callingPackageName, String targetPackageName) {
         if (callingPackageName == null) {
             return false;
         }
         PackageManager packageManager = context.getPackageManager();
-        boolean hasQueryAllPackages = packageManager.checkPermission(
-                android.Manifest.permission.QUERY_ALL_PACKAGES, callingPackageName)
-                == PackageManager.PERMISSION_GRANTED;
-        boolean hasInteractAcrossUsers = packageManager.checkPermission(
-                android.Manifest.permission.INTERACT_ACROSS_USERS, callingPackageName)
-                == PackageManager.PERMISSION_GRANTED;
+        boolean hasQueryAllPackages =
+                packageManager.checkPermission(
+                                android.Manifest.permission.QUERY_ALL_PACKAGES, callingPackageName)
+                        == PackageManager.PERMISSION_GRANTED;
+        boolean hasInteractAcrossUsers =
+                packageManager.checkPermission(
+                                android.Manifest.permission.INTERACT_ACROSS_USERS,
+                                callingPackageName)
+                        == PackageManager.PERMISSION_GRANTED;
 
         if (hasQueryAllPackages && hasInteractAcrossUsers) {
             return true;

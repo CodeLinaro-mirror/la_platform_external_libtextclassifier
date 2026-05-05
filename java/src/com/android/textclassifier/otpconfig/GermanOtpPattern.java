@@ -20,58 +20,59 @@ final class GermanOtpPattern {
     /**
      * A list of regular expressions representing words found in an OTP context.
      */
-    static final String[] STRONG_CONTEXT_WORDS_PATTERNS = new String[]{
-            "(?:aktivierung|angeforderter|authentifikation|authentifi?zierung|best[aä]tigung"
-                    + "|registrierung|sicherheit|telefonverifizierung|verifizierung)"
-                    + "(?:\\sden\\s|s-?|\\s)code",
-            "(?:einmal|einmaliges?\\s)(?:pin|passwort)",
-            "kurzcode",
-            "otp",
-            "(?:sms|ident)-code",
-            "(?:sms|m)?tan",
-            "sms-kennwort",
-    };
+    static final String[] STRONG_CONTEXT_WORDS_PATTERNS =
+            new String[] {
+                "(?:aktivierung|angeforderter|authentifikation|authentifi?zierung|best[aä]tigung"
+                        + "|registrierung|sicherheit|telefonverifizierung|verifizierung)"
+                        + "(?:\\sden\\s|s-?|\\s)code",
+                "(?:einmal|einmaliges?\\s)(?:pin|passwort)",
+                "kurzcode",
+                "otp",
+                "(?:sms|ident)-code",
+                "(?:sms|m)?tan",
+                "sms-kennwort",
+            };
 
     /**
      * A list of potential keywords in an OTP message.
      * This alone is not a strong indicator. It is paired with a list of supporting context words.
      * A message should match at least one of the keywords from each list to be considered an OTP.
      */
-    static final String[] DEPENDENT_TARGET_WORDS_PATTERNS = new String[]{
-            "(?:der)?code",
-            "pin",
-    };
+    static final String[] DEPENDENT_TARGET_WORDS_PATTERNS =
+            new String[] {
+                "(?:der)?code", "pin",
+            };
 
     /**
      * A list of supporting context words that are usually present in an OTP message.
      * This list is paired with a list of target words. The co-occurrence of both target and context
      * words yield a strong signal when determining an OTP.
      */
-    static final String[] DEPENDENT_CONTEXT_WORDS_PATTERNS = new String[]{
-            "best[aä]tig(?:en|ung)",
-            "verifizier(?:en|ung)",
-            // "Never/don't share"
-            // Note: open-ended matching such as ".*" could lead to crashes.
-            "(?:gib|geben).{1,20}(?:nicht|niemals|niemanden).{1,20}weiter",
-            "teile.{1,20}(?:mit\\sniemandem|niemals)",
-            "teile\\sihn\\snicht",
-            "bitte\\snicht\\steilen",
-            // "Requested at"
-            "angefordert\\sam",
-            // "Login"
-            "anmelden",
-            // "Valid for x minutes"
-            "\\d{1,2}\\sminuten\\sgültig",
-            // "Expire in x minutes"
-            "läuft\\sin\\s\\d{1,2}\\sminuten\\sab",
-            "gültig\\sfür\\s\\d{1,2}\\sminuten",
-            // "Password reset"
-            "passwortwiederherstellung",
-            "zurücksetzen\\sdes\\s(pass|kenn)worte?s",
-            // "If this is not you"
-            "wenn\\sdu\\ses\\snicht\\sbist",
-    };
+    static final String[] DEPENDENT_CONTEXT_WORDS_PATTERNS =
+            new String[] {
+                "best[aä]tig(?:en|ung)",
+                "verifizier(?:en|ung)",
+                // "Never/don't share"
+                // Note: open-ended matching such as ".*" could lead to crashes.
+                "(?:gib|geben).{1,20}(?:nicht|niemals|niemanden).{1,20}weiter",
+                "teile.{1,20}(?:mit\\sniemandem|niemals)",
+                "teile\\sihn\\snicht",
+                "bitte\\snicht\\steilen",
+                // "Requested at"
+                "angefordert\\sam",
+                // "Login"
+                "anmelden",
+                // "Valid for x minutes"
+                "\\d{1,2}\\sminuten\\sgültig",
+                // "Expire in x minutes"
+                "läuft\\sin\\s\\d{1,2}\\sminuten\\sab",
+                "gültig\\sfür\\s\\d{1,2}\\sminuten",
+                // "Password reset"
+                "passwortwiederherstellung",
+                "zurücksetzen\\sdes\\s(pass|kenn)worte?s",
+                // "If this is not you"
+                "wenn\\sdu\\ses\\snicht\\sbist",
+            };
 
-    private GermanOtpPattern() {
-    }
+    private GermanOtpPattern() {}
 }

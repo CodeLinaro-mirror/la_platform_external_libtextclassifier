@@ -114,7 +114,7 @@ public class OtpDetector {
     @VisibleForTesting
     protected static boolean containsOtpLikePattern(
             @NonNull String text, @NonNull String languageTag) {
-       return extractOtpLikeCode(text, languageTag) != null;
+        return extractOtpLikeCode(text, languageTag) != null;
     }
 
     /**
@@ -144,8 +144,7 @@ public class OtpDetector {
     }
 
     @Nullable
-    protected static String extractOtpLikeCode(
-            @NonNull String text, @NonNull String languageTag) {
+    protected static String extractOtpLikeCode(@NonNull String text, @NonNull String languageTag) {
         OtpMatcherLanguageConfig otpMatcherConfig =
                 OtpMatcherLanguageConfig.fromLanguageTag(languageTag);
         if (otpMatcherConfig == null) {
@@ -258,6 +257,5 @@ public class OtpDetector {
         return highestConfidenceLocale;
     }
 
-    private OtpDetector() {
-    }
+    private OtpDetector() {}
 }

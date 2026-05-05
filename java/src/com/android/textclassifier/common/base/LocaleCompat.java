@@ -18,65 +18,66 @@ package com.android.textclassifier.common.base;
 
 import android.content.Context;
 import android.os.Build;
+
 import java.util.Locale;
 
 /** Helper for accessing locale related stuff that works across different platform versions. */
 public final class LocaleCompat {
 
-  private LocaleCompat() {}
+    private LocaleCompat() {}
 
-  /**
-   * Returns a well-formed IETF BCP 47 language tag representing this locale. In older platforms,
-   * only the ISO 639 language code will be returned.
-   *
-   * @see Locale#toLanguageTag()
-   */
-  public static String toLanguageTag(Locale locale) {
-    if (Build.VERSION.SDK_INT >= 24) {
-      return Api24Impl.toLanguageTag(locale);
-    }
-    return ApiBaseImpl.toLanguageTag(locale);
-  }
-
-  /** Returns the language tags in string for the current resources configuration. */
-  public static String getResourceLanguageTags(Context context) {
-    if (Build.VERSION.SDK_INT >= 24) {
-      return Api24Impl.getResourceLanguageTags(context);
-    } else if (Build.VERSION.SDK_INT >= 21) {
-      return Api21Impl.getResourceLanguageTags(context);
-    }
-    return ApiBaseImpl.getResourceLanguageTags(context);
-  }
-
-  private static class Api24Impl {
-    private Api24Impl() {}
-
-    static String toLanguageTag(Locale locale) {
-      return locale.toLanguageTag();
+    /**
+     * Returns a well-formed IETF BCP 47 language tag representing this locale. In older platforms,
+     * only the ISO 639 language code will be returned.
+     *
+     * @see Locale#toLanguageTag()
+     */
+    public static String toLanguageTag(Locale locale) {
+        if (Build.VERSION.SDK_INT >= 24) {
+            return Api24Impl.toLanguageTag(locale);
+        }
+        return ApiBaseImpl.toLanguageTag(locale);
     }
 
-    static String getResourceLanguageTags(Context context) {
-      return context.getResources().getConfiguration().getLocales().toLanguageTags();
-    }
-  }
-
-  private static class Api21Impl {
-    private Api21Impl() {}
-
-    static String getResourceLanguageTags(Context context) {
-      return context.getResources().getConfiguration().locale.toLanguageTag();
-    }
-  }
-
-  private static class ApiBaseImpl {
-    private ApiBaseImpl() {}
-
-    static String toLanguageTag(Locale locale) {
-      return locale.getLanguage();
+    /** Returns the language tags in string for the current resources configuration. */
+    public static String getResourceLanguageTags(Context context) {
+        if (Build.VERSION.SDK_INT >= 24) {
+            return Api24Impl.getResourceLanguageTags(context);
+        } else if (Build.VERSION.SDK_INT >= 21) {
+            return Api21Impl.getResourceLanguageTags(context);
+        }
+        return ApiBaseImpl.getResourceLanguageTags(context);
     }
 
-    static String getResourceLanguageTags(Context context) {
-      return context.getResources().getConfiguration().locale.getLanguage();
+    private static class Api24Impl {
+        private Api24Impl() {}
+
+        static String toLanguageTag(Locale locale) {
+            return locale.toLanguageTag();
+        }
+
+        static String getResourceLanguageTags(Context context) {
+            return context.getResources().getConfiguration().getLocales().toLanguageTags();
+        }
     }
-  }
+
+    private static class Api21Impl {
+        private Api21Impl() {}
+
+        static String getResourceLanguageTags(Context context) {
+            return context.getResources().getConfiguration().locale.toLanguageTag();
+        }
+    }
+
+    private static class ApiBaseImpl {
+        private ApiBaseImpl() {}
+
+        static String toLanguageTag(Locale locale) {
+            return locale.getLanguage();
+        }
+
+        static String getResourceLanguageTags(Context context) {
+            return context.getResources().getConfiguration().locale.getLanguage();
+        }
+    }
 }
