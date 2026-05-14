@@ -42,7 +42,7 @@ import java.util.regex.Pattern;
 /**
  * Classifies whether a message is a WebOTP message.
  */
-@RequiresApi(Build.VERSION_CODES.BAKLAVA)
+@RequiresApi(Build.VERSION_CODES.CINNAMON_BUN)
 public class TextClassifierSmsWebOtpHandler {
     private static final String WEBOTP_REGEX = "(?:^|\\n)@([a-zA-Z0-9.-]+) #\\d";
     private static final Pattern WEBOTP_PATTERN = Pattern.compile(WEBOTP_REGEX);

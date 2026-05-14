@@ -15,7 +15,7 @@
  */
 package com.android.textclassifier;
 
-import static android.os.Build.VERSION_CODES.BAKLAVA;
+import static android.os.Build.VERSION_CODES.CINNAMON_BUN;
 
 import static org.junit.Assert.assertEquals;
 
@@ -36,7 +36,7 @@ import org.junit.runner.RunWith;
 import java.util.List;
 
 @RunWith(AndroidJUnit4.class)
-@SdkSuppress(minSdkVersion = BAKLAVA)
+@SdkSuppress(minSdkVersion = CINNAMON_BUN)
 @RequiresFlagsEnabled({
     com.android.internal.telephony.flags.Flags.FLAG_REDACT_OTP_SMS_API,
     android.view.flags.Flags.FLAG_REDACT_WEB_OTP_SMS_API

@@ -336,7 +336,7 @@ final class TextClassifierImpl {
             TextClassifierSmsRetrieverHandler.addLink(request, builder, context);
         }
 
-        if (TextClassifierUtils.isAtLeast25Q4()
+        if (TextClassifierUtils.isAtLeastC()
                 && android.view.flags.Flags.redactWebOtpSmsApi()
                 && entitiesToIdentify.contains(TextClassifierUtils.TYPE_SMS_WEB_OTP)) {
             TextClassifierSmsWebOtpHandler.addLink(request, builder, context);

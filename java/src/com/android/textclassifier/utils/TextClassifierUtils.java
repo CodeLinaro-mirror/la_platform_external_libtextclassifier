@@ -46,14 +46,14 @@ public class TextClassifierUtils {
     }
 
     private static String getSmsWebOtpType() {
-        if (!isAtLeast25Q4() || !android.view.flags.Flags.redactWebOtpSmsApi()) {
+        if (!isAtLeastC() || !android.view.flags.Flags.redactWebOtpSmsApi()) {
             return "sms_web_otp";
         }
         return TextClassifier.TYPE_SMS_WEB_OTP;
     }
 
     private static String getExtraOtpTrustedPackages() {
-        if (!isAtLeast25Q4() || !android.view.flags.Flags.redactWebOtpSmsApi()) {
+        if (!isAtLeastC() || !android.view.flags.Flags.redactWebOtpSmsApi()) {
             return "android.view.textclassifier.extra.OTP_TRUSTED_PACKAGES";
         }
         return TextClassifier.EXTRA_OTP_TRUSTED_PACKAGES;
@@ -62,6 +62,10 @@ public class TextClassifierUtils {
     public static boolean isAtLeastB() {
         return Build.VERSION.CODENAME.equals("Baklava")
                 || Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA;
+    }
+
+    public static boolean isAtLeastC() {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN;
     }
 
     public static boolean isOtpClassificationEnabled() {
