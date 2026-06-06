@@ -79,9 +79,11 @@ public class TextClassifierInstrumentationListener extends InstrumentationRunLis
             return;
         }
 
-        Log.i(LOG_TAG,
-                String.format("Sending coverage dump signal %d to pid %d uid %d", COVERAGE_SIGNAL,
-                        Os.getpid(), Os.getuid()));
+        Log.i(
+                LOG_TAG,
+                String.format(
+                        "Sending coverage dump signal %d to pid %d uid %d",
+                        COVERAGE_SIGNAL, Os.getpid(), Os.getuid()));
         try {
             Os.kill(Os.getpid(), COVERAGE_SIGNAL);
         } catch (ErrnoException e) {
@@ -100,8 +102,10 @@ public class TextClassifierInstrumentationListener extends InstrumentationRunLis
                     siginfo.refresh();
                     if (siginfo.isValid() && !siginfo.isBlocked(COVERAGE_SIGNAL)) {
                         // Coverage handler exited while we were asleep
-                        Log.i(LOG_TAG,
-                                String.format("Coverage dump detected finished after %dms",
+                        Log.i(
+                                LOG_TAG,
+                                String.format(
+                                        "Coverage dump detected finished after %dms",
                                         System.currentTimeMillis() - start));
                         break;
                     }

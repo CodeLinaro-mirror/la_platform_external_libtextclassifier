@@ -20,6 +20,7 @@ import static com.google.common.truth.Truth.assertThat;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
+
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -27,10 +28,10 @@ import org.junit.runner.RunWith;
 @RunWith(AndroidJUnit4.class)
 public class TextClassificationSessionIdTest {
 
-  @Test
-  public void getValue() {
-    TextClassificationSessionId sessionId = new TextClassificationSessionId();
+    @Test
+    public void getValue() {
+        TextClassificationSessionId sessionId = new TextClassificationSessionId();
 
-    assertThat(sessionId.getValue()).isNotEmpty();
-  }
+        assertThat(sessionId.getValue()).isNotEmpty();
+    }
 }

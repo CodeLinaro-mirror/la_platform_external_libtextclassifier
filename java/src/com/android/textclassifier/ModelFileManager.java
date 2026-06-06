@@ -17,9 +17,11 @@
 package com.android.textclassifier;
 
 import android.os.LocaleList;
+
 import com.android.textclassifier.common.ModelFile;
 import com.android.textclassifier.common.ModelType.ModelTypeDef;
 import com.android.textclassifier.utils.IndentingPrintWriter;
+
 import javax.annotation.Nullable;
 
 /**
@@ -27,25 +29,25 @@ import javax.annotation.Nullable;
  */
 interface ModelFileManager {
 
-  /**
-   * Returns the best model file for the given localelist, {@code null} if nothing is found.
-   *
-   * @param modelType the type of model to look up (e.g. annotator, lang_id, etc.)
-   * @param localePreferences an ordered list of user preferences for locales, use {@code null} if
-   *     there is no preference.
-   * @param detectedLocales an ordered list of locales detected from the Tcs request text, use
-   *     {@code null} if no detected locales are provided
-   */
-  @Nullable
-  ModelFile findBestModelFile(
-      @ModelTypeDef String modelType,
-      @Nullable LocaleList localePreferences,
-      @Nullable LocaleList detectedLocales);
+    /**
+     * Returns the best model file for the given localelist, {@code null} if nothing is found.
+     *
+     * @param modelType the type of model to look up (e.g. annotator, lang_id, etc.)
+     * @param localePreferences an ordered list of user preferences for locales, use {@code null} if
+     *     there is no preference.
+     * @param detectedLocales an ordered list of locales detected from the Tcs request text, use
+     *     {@code null} if no detected locales are provided
+     */
+    @Nullable
+    ModelFile findBestModelFile(
+            @ModelTypeDef String modelType,
+            @Nullable LocaleList localePreferences,
+            @Nullable LocaleList detectedLocales);
 
-  /**
-   * Dumps the internal state for debugging.
-   *
-   * @param printWriter writer to write dumped states
-   */
-  void dump(IndentingPrintWriter printWriter);
+    /**
+     * Dumps the internal state for debugging.
+     *
+     * @param printWriter writer to write dumped states
+     */
+    void dump(IndentingPrintWriter printWriter);
 }

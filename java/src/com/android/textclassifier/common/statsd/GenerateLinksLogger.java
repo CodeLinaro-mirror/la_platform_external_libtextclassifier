@@ -20,169 +20,176 @@ import android.view.textclassifier.TextClassificationContext;
 import android.view.textclassifier.TextClassificationSessionId;
 import android.view.textclassifier.TextClassifier;
 import android.view.textclassifier.TextLinks;
+
 import androidx.collection.ArrayMap;
+
 import com.android.textclassifier.common.base.TcLog;
 import com.android.textclassifier.common.logging.ResultIdUtils.ModelInfo;
 import com.android.textclassifier.common.logging.TextClassifierEvent;
+
 import com.google.common.base.Optional;
 import com.google.common.base.Preconditions;
 import com.google.common.collect.ImmutableList;
+
 import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
+
 import javax.annotation.Nullable;
 
 /** A helper for logging calls to generateLinks. */
 public final class GenerateLinksLogger {
 
-  private static final String LOG_TAG = "GenerateLinksLogger";
+    private static final String LOG_TAG = "GenerateLinksLogger";
 
-  private final Random random;
-  private final int sampleRate;
+    private final Random random;
+    private final int sampleRate;
 
-  /**
-   * @param sampleRate the rate at which log events are written. (e.g. 100 means there is a 0.01
-   *     chance that a call to logGenerateLinks results in an event being written). To write all
-   *     events, pass 1.
-   */
-  public GenerateLinksLogger(int sampleRate) {
-    this.sampleRate = sampleRate;
-    random = new Random();
-  }
-
-  /** Logs statistics about a call to generateLinks. */
-  public void logGenerateLinks(
-      @Nullable TextClassificationSessionId sessionId,
-      @Nullable TextClassificationContext textClassificationContext,
-      CharSequence text,
-      TextLinks links,
-      String callingPackageName,
-      long latencyMs,
-      Optional<ModelInfo> annotatorModel,
-      Optional<ModelInfo> langIdModel) {
-    Preconditions.checkNotNull(text);
-    Preconditions.checkNotNull(links);
-    Preconditions.checkNotNull(callingPackageName);
-    if (!shouldLog()) {
-      return;
+    /**
+     * @param sampleRate the rate at which log events are written. (e.g. 100 means there is a 0.01
+     *     chance that a call to logGenerateLinks results in an event being written). To write all
+     *     events, pass 1.
+     */
+    public GenerateLinksLogger(int sampleRate) {
+        this.sampleRate = sampleRate;
+        random = new Random();
     }
 
-    // Always populate the total stats, and per-entity stats for each entity type detected.
-    final LinkifyStats totalStats = new LinkifyStats();
-    final Map<String, LinkifyStats> perEntityTypeStats = new ArrayMap<>();
-    for (TextLinks.TextLink link : links.getLinks()) {
-      if (link.getEntityCount() == 0) {
-        continue;
-      }
-      final String entityType = link.getEntity(0);
-      if (entityType == null
-          || TextClassifier.TYPE_OTHER.equals(entityType)
-          || TextClassifier.TYPE_UNKNOWN.equals(entityType)) {
-        continue;
-      }
-      totalStats.countLink(link);
-      perEntityTypeStats.computeIfAbsent(entityType, k -> new LinkifyStats()).countLink(link);
-    }
-    int widgetType = TextClassifierStatsLog.TEXT_SELECTION_EVENT__WIDGET_TYPE__WIDGET_TYPE_UNKNOWN;
-    if (textClassificationContext != null) {
-      widgetType = WidgetTypeConverter.toLoggingValue(textClassificationContext.getWidgetType());
+    /** Logs statistics about a call to generateLinks. */
+    public void logGenerateLinks(
+            @Nullable TextClassificationSessionId sessionId,
+            @Nullable TextClassificationContext textClassificationContext,
+            CharSequence text,
+            TextLinks links,
+            String callingPackageName,
+            long latencyMs,
+            Optional<ModelInfo> annotatorModel,
+            Optional<ModelInfo> langIdModel) {
+        Preconditions.checkNotNull(text);
+        Preconditions.checkNotNull(links);
+        Preconditions.checkNotNull(callingPackageName);
+        if (!shouldLog()) {
+            return;
+        }
+
+        // Always populate the total stats, and per-entity stats for each entity type detected.
+        final LinkifyStats totalStats = new LinkifyStats();
+        final Map<String, LinkifyStats> perEntityTypeStats = new ArrayMap<>();
+        for (TextLinks.TextLink link : links.getLinks()) {
+            if (link.getEntityCount() == 0) {
+                continue;
+            }
+            final String entityType = link.getEntity(0);
+            if (entityType == null
+                    || TextClassifier.TYPE_OTHER.equals(entityType)
+                    || TextClassifier.TYPE_UNKNOWN.equals(entityType)) {
+                continue;
+            }
+            totalStats.countLink(link);
+            perEntityTypeStats.computeIfAbsent(entityType, k -> new LinkifyStats()).countLink(link);
+        }
+        int widgetType =
+                TextClassifierStatsLog.TEXT_SELECTION_EVENT__WIDGET_TYPE__WIDGET_TYPE_UNKNOWN;
+        if (textClassificationContext != null) {
+            widgetType =
+                    WidgetTypeConverter.toLoggingValue(textClassificationContext.getWidgetType());
+        }
+
+        final String sessionIdStr = sessionId == null ? null : sessionId.getValue();
+        writeStats(
+                sessionIdStr,
+                callingPackageName,
+                null,
+                totalStats,
+                text,
+                widgetType,
+                latencyMs,
+                annotatorModel,
+                langIdModel);
+        // Sort the entity types to ensure the logging order is deterministic.
+        ImmutableList<String> sortedEntityTypes =
+                ImmutableList.sortedCopyOf(perEntityTypeStats.keySet());
+        for (String entityType : sortedEntityTypes) {
+            writeStats(
+                    sessionIdStr,
+                    callingPackageName,
+                    entityType,
+                    perEntityTypeStats.get(entityType),
+                    text,
+                    widgetType,
+                    latencyMs,
+                    annotatorModel,
+                    langIdModel);
+        }
     }
 
-    final String sessionIdStr = sessionId == null ? null : sessionId.getValue();
-    writeStats(
-        sessionIdStr,
-        callingPackageName,
-        null,
-        totalStats,
-        text,
-        widgetType,
-        latencyMs,
-        annotatorModel,
-        langIdModel);
-    // Sort the entity types to ensure the logging order is deterministic.
-    ImmutableList<String> sortedEntityTypes =
-        ImmutableList.sortedCopyOf(perEntityTypeStats.keySet());
-    for (String entityType : sortedEntityTypes) {
-      writeStats(
-          sessionIdStr,
-          callingPackageName,
-          entityType,
-          perEntityTypeStats.get(entityType),
-          text,
-          widgetType,
-          latencyMs,
-          annotatorModel,
-          langIdModel);
+    /**
+     * Returns whether this particular event should be logged.
+     *
+     * <p>Sampling is used to reduce the amount of logging data generated.
+     */
+    private boolean shouldLog() {
+        if (sampleRate <= 1) {
+            return true;
+        } else {
+            return random.nextInt(sampleRate) == 0;
+        }
     }
-  }
 
-  /**
-   * Returns whether this particular event should be logged.
-   *
-   * <p>Sampling is used to reduce the amount of logging data generated.
-   */
-  private boolean shouldLog() {
-    if (sampleRate <= 1) {
-      return true;
-    } else {
-      return random.nextInt(sampleRate) == 0;
+    /** Writes a log event for the given stats. */
+    private static void writeStats(
+            @Nullable String sessionId,
+            String callingPackageName,
+            @Nullable String entityType,
+            LinkifyStats stats,
+            CharSequence text,
+            int widgetType,
+            long latencyMs,
+            Optional<ModelInfo> annotatorModel,
+            Optional<ModelInfo> langIdModel) {
+        String annotatorModelName = annotatorModel.transform(ModelInfo::toModelName).or("");
+        String langIdModelName = langIdModel.transform(ModelInfo::toModelName).or("");
+        TextClassifierStatsLog.write(
+                TextClassifierStatsLog.TEXT_LINKIFY_EVENT,
+                sessionId,
+                TextClassifierEvent.TYPE_LINKS_GENERATED,
+                annotatorModelName,
+                widgetType,
+                /* eventIndex */ 0,
+                entityType,
+                stats.numLinks,
+                stats.numLinksTextLength,
+                text.length(),
+                latencyMs,
+                callingPackageName,
+                langIdModelName);
+
+        if (TcLog.ENABLE_FULL_LOGGING) {
+            TcLog.v(
+                    LOG_TAG,
+                    String.format(
+                            Locale.US,
+                            "%s:%s %d links (%d/%d chars) %dms %s annotator=%s langid=%s",
+                            sessionId,
+                            entityType,
+                            stats.numLinks,
+                            stats.numLinksTextLength,
+                            text.length(),
+                            latencyMs,
+                            callingPackageName,
+                            annotatorModelName,
+                            langIdModelName));
+        }
     }
-  }
 
-  /** Writes a log event for the given stats. */
-  private static void writeStats(
-      @Nullable String sessionId,
-      String callingPackageName,
-      @Nullable String entityType,
-      LinkifyStats stats,
-      CharSequence text,
-      int widgetType,
-      long latencyMs,
-      Optional<ModelInfo> annotatorModel,
-      Optional<ModelInfo> langIdModel) {
-    String annotatorModelName = annotatorModel.transform(ModelInfo::toModelName).or("");
-    String langIdModelName = langIdModel.transform(ModelInfo::toModelName).or("");
-    TextClassifierStatsLog.write(
-        TextClassifierStatsLog.TEXT_LINKIFY_EVENT,
-        sessionId,
-        TextClassifierEvent.TYPE_LINKS_GENERATED,
-        annotatorModelName,
-        widgetType,
-        /* eventIndex */ 0,
-        entityType,
-        stats.numLinks,
-        stats.numLinksTextLength,
-        text.length(),
-        latencyMs,
-        callingPackageName,
-        langIdModelName);
+    /** Helper class for storing per-entity type statistics. */
+    private static final class LinkifyStats {
+        int numLinks;
+        int numLinksTextLength;
 
-    if (TcLog.ENABLE_FULL_LOGGING) {
-      TcLog.v(
-          LOG_TAG,
-          String.format(
-              Locale.US,
-              "%s:%s %d links (%d/%d chars) %dms %s annotator=%s langid=%s",
-              sessionId,
-              entityType,
-              stats.numLinks,
-              stats.numLinksTextLength,
-              text.length(),
-              latencyMs,
-              callingPackageName,
-              annotatorModelName,
-              langIdModelName));
+        void countLink(TextLinks.TextLink link) {
+            numLinks += 1;
+            numLinksTextLength += link.getEnd() - link.getStart();
+        }
     }
-  }
-
-  /** Helper class for storing per-entity type statistics. */
-  private static final class LinkifyStats {
-    int numLinks;
-    int numLinksTextLength;
-
-    void countLink(TextLinks.TextLink link) {
-      numLinks += 1;
-      numLinksTextLength += link.getEnd() - link.getStart();
-    }
-  }
 }

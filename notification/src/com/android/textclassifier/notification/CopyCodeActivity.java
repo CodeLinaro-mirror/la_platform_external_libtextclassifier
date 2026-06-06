@@ -24,30 +24,33 @@ import android.os.Bundle;
 import android.text.TextUtils;
 import android.util.Log;
 import android.widget.Toast;
+
 import javax.annotation.Nullable;
 
 /** Handles the copy code action. */
 public class CopyCodeActivity extends Activity {
-  private static final String TAG = "CopyCodeActivity";
+    private static final String TAG = "CopyCodeActivity";
 
-  @Override
-  protected void onCreate(@Nullable Bundle savedInstanceState) {
-    super.onCreate(savedInstanceState);
-    handleIntent();
-    finish();
-  }
-
-  private void handleIntent() {
-    String code = getIntent().getStringExtra(Intent.EXTRA_TEXT);
-    if (TextUtils.isEmpty(code)) {
-      Log.w(TAG, "handleIntent: empty code");
-      return;
+    @Override
+    protected void onCreate(@Nullable Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        handleIntent();
+        finish();
     }
-    ClipboardManager clipboardManager = getSystemService(ClipboardManager.class);
-    ClipData clipData = ClipData.newPlainText(null, code);
-    clipboardManager.setPrimaryClip(clipData);
-    Toast.makeText(
-            getApplicationContext(), R.string.tc_notif_code_copied_to_clipboard, Toast.LENGTH_SHORT)
-        .show();
-  }
+
+    private void handleIntent() {
+        String code = getIntent().getStringExtra(Intent.EXTRA_TEXT);
+        if (TextUtils.isEmpty(code)) {
+            Log.w(TAG, "handleIntent: empty code");
+            return;
+        }
+        ClipboardManager clipboardManager = getSystemService(ClipboardManager.class);
+        ClipData clipData = ClipData.newPlainText(null, code);
+        clipboardManager.setPrimaryClip(clipData);
+        Toast.makeText(
+                        getApplicationContext(),
+                        R.string.tc_notif_code_copied_to_clipboard,
+                        Toast.LENGTH_SHORT)
+                .show();
+    }
 }

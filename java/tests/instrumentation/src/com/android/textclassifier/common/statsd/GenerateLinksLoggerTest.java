@@ -26,178 +26,194 @@ import android.view.textclassifier.TextClassificationContext;
 import android.view.textclassifier.TextClassificationSessionId;
 import android.view.textclassifier.TextClassifier;
 import android.view.textclassifier.TextLinks;
+
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.LargeTest;
+
 import com.android.internal.os.StatsdConfigProto.StatsdConfig;
 import com.android.os.AtomsProto;
 import com.android.os.AtomsProto.Atom;
 import com.android.os.AtomsProto.TextLinkifyEvent;
 import com.android.textclassifier.common.logging.ResultIdUtils.ModelInfo;
+
 import com.google.common.base.Optional;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
-import java.util.Locale;
-import java.util.Map;
-import java.util.stream.Collectors;
+
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.util.Locale;
+import java.util.Map;
+import java.util.stream.Collectors;
+
 @RunWith(AndroidJUnit4.class)
 @LargeTest
 public class GenerateLinksLoggerTest {
-  private static final String PACKAGE_NAME = "package.name";
-  private static final int LATENCY_MS = 123;
-  /** A statsd config ID, which is arbitrary. */
-  private static final long CONFIG_ID = 689777;
+    private static final String PACKAGE_NAME = "package.name";
+    private static final int LATENCY_MS = 123;
 
-  private static final long SHORT_TIMEOUT_MS = 1000;
+    /** A statsd config ID, which is arbitrary. */
+    private static final long CONFIG_ID = 689777;
 
-  private static final ModelInfo ANNOTATOR_MODEL =
-      new ModelInfo(1, ImmutableList.of(Locale.ENGLISH));
-  private static final ModelInfo LANGID_MODEL =
-      new ModelInfo(2, ImmutableList.of(Locale.forLanguageTag("*")));
-  private static final String SESSION_ID = "123456";
-  private static final String WIDGET_TYPE = TextClassifier.WIDGET_TYPE_WEBVIEW;
-  private static final WidgetType WIDGET_TYPE_ENUM = WidgetType.WIDGET_TYPE_WEBVIEW;
-  private final TextClassificationContext textClassificationContext =
-      new TextClassificationContext.Builder(PACKAGE_NAME, WIDGET_TYPE).build();
+    private static final long SHORT_TIMEOUT_MS = 1000;
 
-  @Before
-  public void setup() throws Exception {
-    StatsdTestUtils.cleanup(CONFIG_ID);
+    private static final ModelInfo ANNOTATOR_MODEL =
+            new ModelInfo(1, ImmutableList.of(Locale.ENGLISH));
+    private static final ModelInfo LANGID_MODEL =
+            new ModelInfo(2, ImmutableList.of(Locale.forLanguageTag("*")));
+    private static final String SESSION_ID = "123456";
+    private static final String WIDGET_TYPE = TextClassifier.WIDGET_TYPE_WEBVIEW;
+    private static final WidgetType WIDGET_TYPE_ENUM = WidgetType.WIDGET_TYPE_WEBVIEW;
+    private final TextClassificationContext textClassificationContext =
+            new TextClassificationContext.Builder(PACKAGE_NAME, WIDGET_TYPE).build();
 
-    StatsdConfig.Builder builder =
-        StatsdConfig.newBuilder()
-            .setId(CONFIG_ID)
-            .addAllowedLogSource(ApplicationProvider.getApplicationContext().getPackageName());
-    StatsdTestUtils.addAtomMatcher(builder, Atom.TEXT_LINKIFY_EVENT_FIELD_NUMBER);
-    StatsdTestUtils.pushConfig(builder.build());
-  }
+    @Before
+    public void setup() throws Exception {
+        StatsdTestUtils.cleanup(CONFIG_ID);
 
-  @After
-  public void tearDown() throws Exception {
-    StatsdTestUtils.cleanup(CONFIG_ID);
-  }
+        StatsdConfig.Builder builder =
+                StatsdConfig.newBuilder()
+                        .setId(CONFIG_ID)
+                        .addAllowedLogSource(
+                                ApplicationProvider.getApplicationContext().getPackageName());
+        StatsdTestUtils.addAtomMatcher(builder, Atom.TEXT_LINKIFY_EVENT_FIELD_NUMBER);
+        StatsdTestUtils.pushConfig(builder.build());
+    }
 
-  @Test
-  public void logGenerateLinks_allFieldsAreSet() throws Exception {
-    String phoneText = "+12122537077";
-    String testText = "The number is " + phoneText;
-    int phoneOffset = testText.indexOf(phoneText);
-    Map<String, Float> phoneEntityScores = ImmutableMap.of(TextClassifier.TYPE_PHONE, 1.0f);
-    TextLinks links =
-        new TextLinks.Builder(testText)
-            .addLink(phoneOffset, phoneOffset + phoneText.length(), phoneEntityScores)
-            .build();
+    @After
+    public void tearDown() throws Exception {
+        StatsdTestUtils.cleanup(CONFIG_ID);
+    }
 
-    GenerateLinksLogger generateLinksLogger = new GenerateLinksLogger(/* sampleRate= */ 1);
-    generateLinksLogger.logGenerateLinks(
-        createTextClassificationSessionId(),
-        textClassificationContext,
-        testText,
-        links,
-        PACKAGE_NAME,
-        LATENCY_MS,
-        Optional.of(ANNOTATOR_MODEL),
-        Optional.of(LANGID_MODEL));
-    ImmutableList<Atom> loggedAtoms = StatsdTestUtils.getLoggedAtoms(CONFIG_ID, SHORT_TIMEOUT_MS);
+    @Test
+    public void logGenerateLinks_allFieldsAreSet() throws Exception {
+        String phoneText = "+12122537077";
+        String testText = "The number is " + phoneText;
+        int phoneOffset = testText.indexOf(phoneText);
+        Map<String, Float> phoneEntityScores = ImmutableMap.of(TextClassifier.TYPE_PHONE, 1.0f);
+        TextLinks links =
+                new TextLinks.Builder(testText)
+                        .addLink(phoneOffset, phoneOffset + phoneText.length(), phoneEntityScores)
+                        .build();
 
-    ImmutableList<TextLinkifyEvent> loggedEvents =
-        ImmutableList.copyOf(
-            loggedAtoms.stream().map(Atom::getTextLinkifyEvent).collect(Collectors.toList()));
+        GenerateLinksLogger generateLinksLogger = new GenerateLinksLogger(/* sampleRate= */ 1);
+        generateLinksLogger.logGenerateLinks(
+                createTextClassificationSessionId(),
+                textClassificationContext,
+                testText,
+                links,
+                PACKAGE_NAME,
+                LATENCY_MS,
+                Optional.of(ANNOTATOR_MODEL),
+                Optional.of(LANGID_MODEL));
+        ImmutableList<Atom> loggedAtoms =
+                StatsdTestUtils.getLoggedAtoms(CONFIG_ID, SHORT_TIMEOUT_MS);
 
-    assertThat(loggedEvents).hasSize(2);
-    TextLinkifyEvent summaryEvent =
-        AtomsProto.TextLinkifyEvent.newBuilder()
-            .setSessionId(SESSION_ID)
-            .setEventIndex(0)
-            .setModelName("en_v1")
-            .setWidgetType(WIDGET_TYPE_ENUM)
-            .setEventType(EventType.LINKS_GENERATED)
-            .setPackageName(PACKAGE_NAME)
-            .setEntityType("")
-            .setNumLinks(1)
-            .setTextLength(testText.length())
-            .setLinkedTextLength(phoneText.length())
-            .setLatencyMillis(LATENCY_MS)
-            .setLangidModelName("und_v2")
-            .build();
-    TextLinkifyEvent phoneEvent =
-        AtomsProto.TextLinkifyEvent.newBuilder()
-            .setSessionId(SESSION_ID)
-            .setEventIndex(0)
-            .setModelName("en_v1")
-            .setWidgetType(WIDGET_TYPE_ENUM)
-            .setEventType(EventType.LINKS_GENERATED)
-            .setPackageName(PACKAGE_NAME)
-            .setEntityType(TextClassifier.TYPE_PHONE)
-            .setNumLinks(1)
-            .setTextLength(testText.length())
-            .setLinkedTextLength(phoneText.length())
-            .setLatencyMillis(LATENCY_MS)
-            .setLangidModelName("und_v2")
-            .build();
-    assertThat(loggedEvents).containsExactly(summaryEvent, phoneEvent).inOrder();
-  }
+        ImmutableList<TextLinkifyEvent> loggedEvents =
+                ImmutableList.copyOf(
+                        loggedAtoms.stream()
+                                .map(Atom::getTextLinkifyEvent)
+                                .collect(Collectors.toList()));
 
-  @Test
-  public void logGenerateLinks_multipleLinks() throws Exception {
-    String phoneText = "+12122537077";
-    String addressText = "1600 Amphitheater Parkway, Mountain View, CA";
-    String testText = "The number is " + phoneText + ", the address is " + addressText;
-    int phoneOffset = testText.indexOf(phoneText);
-    int addressOffset = testText.indexOf(addressText);
-    Map<String, Float> phoneEntityScores = ImmutableMap.of(TextClassifier.TYPE_PHONE, 1.0f);
-    Map<String, Float> addressEntityScores = ImmutableMap.of(TextClassifier.TYPE_ADDRESS, 1.0f);
-    TextLinks links =
-        new TextLinks.Builder(testText)
-            .addLink(phoneOffset, phoneOffset + phoneText.length(), phoneEntityScores)
-            .addLink(addressOffset, addressOffset + addressText.length(), addressEntityScores)
-            .build();
+        assertThat(loggedEvents).hasSize(2);
+        TextLinkifyEvent summaryEvent =
+                AtomsProto.TextLinkifyEvent.newBuilder()
+                        .setSessionId(SESSION_ID)
+                        .setEventIndex(0)
+                        .setModelName("en_v1")
+                        .setWidgetType(WIDGET_TYPE_ENUM)
+                        .setEventType(EventType.LINKS_GENERATED)
+                        .setPackageName(PACKAGE_NAME)
+                        .setEntityType("")
+                        .setNumLinks(1)
+                        .setTextLength(testText.length())
+                        .setLinkedTextLength(phoneText.length())
+                        .setLatencyMillis(LATENCY_MS)
+                        .setLangidModelName("und_v2")
+                        .build();
+        TextLinkifyEvent phoneEvent =
+                AtomsProto.TextLinkifyEvent.newBuilder()
+                        .setSessionId(SESSION_ID)
+                        .setEventIndex(0)
+                        .setModelName("en_v1")
+                        .setWidgetType(WIDGET_TYPE_ENUM)
+                        .setEventType(EventType.LINKS_GENERATED)
+                        .setPackageName(PACKAGE_NAME)
+                        .setEntityType(TextClassifier.TYPE_PHONE)
+                        .setNumLinks(1)
+                        .setTextLength(testText.length())
+                        .setLinkedTextLength(phoneText.length())
+                        .setLatencyMillis(LATENCY_MS)
+                        .setLangidModelName("und_v2")
+                        .build();
+        assertThat(loggedEvents).containsExactly(summaryEvent, phoneEvent).inOrder();
+    }
 
-    GenerateLinksLogger generateLinksLogger = new GenerateLinksLogger(/* sampleRate= */ 1);
-    generateLinksLogger.logGenerateLinks(
-        createTextClassificationSessionId(),
-        textClassificationContext,
-        testText,
-        links,
-        PACKAGE_NAME,
-        LATENCY_MS,
-        Optional.of(ANNOTATOR_MODEL),
-        Optional.of(LANGID_MODEL));
-    ImmutableList<Atom> loggedAtoms = StatsdTestUtils.getLoggedAtoms(CONFIG_ID, SHORT_TIMEOUT_MS);
+    @Test
+    public void logGenerateLinks_multipleLinks() throws Exception {
+        String phoneText = "+12122537077";
+        String addressText = "1600 Amphitheater Parkway, Mountain View, CA";
+        String testText = "The number is " + phoneText + ", the address is " + addressText;
+        int phoneOffset = testText.indexOf(phoneText);
+        int addressOffset = testText.indexOf(addressText);
+        Map<String, Float> phoneEntityScores = ImmutableMap.of(TextClassifier.TYPE_PHONE, 1.0f);
+        Map<String, Float> addressEntityScores = ImmutableMap.of(TextClassifier.TYPE_ADDRESS, 1.0f);
+        TextLinks links =
+                new TextLinks.Builder(testText)
+                        .addLink(phoneOffset, phoneOffset + phoneText.length(), phoneEntityScores)
+                        .addLink(
+                                addressOffset,
+                                addressOffset + addressText.length(),
+                                addressEntityScores)
+                        .build();
 
-    ImmutableList<TextLinkifyEvent> loggedEvents =
-        ImmutableList.copyOf(
-            loggedAtoms.stream().map(Atom::getTextLinkifyEvent).collect(Collectors.toList()));
-    assertThat(loggedEvents).hasSize(3);
+        GenerateLinksLogger generateLinksLogger = new GenerateLinksLogger(/* sampleRate= */ 1);
+        generateLinksLogger.logGenerateLinks(
+                createTextClassificationSessionId(),
+                textClassificationContext,
+                testText,
+                links,
+                PACKAGE_NAME,
+                LATENCY_MS,
+                Optional.of(ANNOTATOR_MODEL),
+                Optional.of(LANGID_MODEL));
+        ImmutableList<Atom> loggedAtoms =
+                StatsdTestUtils.getLoggedAtoms(CONFIG_ID, SHORT_TIMEOUT_MS);
 
-    TextLinkifyEvent summaryEvent = loggedEvents.get(0);
-    assertThat(summaryEvent.getEntityType()).isEmpty();
-    assertThat(summaryEvent.getNumLinks()).isEqualTo(2);
-    assertThat(summaryEvent.getLinkedTextLength())
-        .isEqualTo(phoneText.length() + addressText.length());
+        ImmutableList<TextLinkifyEvent> loggedEvents =
+                ImmutableList.copyOf(
+                        loggedAtoms.stream()
+                                .map(Atom::getTextLinkifyEvent)
+                                .collect(Collectors.toList()));
+        assertThat(loggedEvents).hasSize(3);
 
-    TextLinkifyEvent addressEvent = loggedEvents.get(1);
-    assertThat(addressEvent.getEntityType()).isEqualTo(TextClassifier.TYPE_ADDRESS);
-    assertThat(addressEvent.getNumLinks()).isEqualTo(1);
-    assertThat(addressEvent.getLinkedTextLength()).isEqualTo(addressText.length());
+        TextLinkifyEvent summaryEvent = loggedEvents.get(0);
+        assertThat(summaryEvent.getEntityType()).isEmpty();
+        assertThat(summaryEvent.getNumLinks()).isEqualTo(2);
+        assertThat(summaryEvent.getLinkedTextLength())
+                .isEqualTo(phoneText.length() + addressText.length());
 
-    TextLinkifyEvent phoneEvent = loggedEvents.get(2);
-    assertThat(phoneEvent.getEntityType()).isEqualTo(TextClassifier.TYPE_PHONE);
-    assertThat(phoneEvent.getNumLinks()).isEqualTo(1);
-    assertThat(phoneEvent.getLinkedTextLength()).isEqualTo(phoneText.length());
-  }
+        TextLinkifyEvent addressEvent = loggedEvents.get(1);
+        assertThat(addressEvent.getEntityType()).isEqualTo(TextClassifier.TYPE_ADDRESS);
+        assertThat(addressEvent.getNumLinks()).isEqualTo(1);
+        assertThat(addressEvent.getLinkedTextLength()).isEqualTo(addressText.length());
 
-  private static TextClassificationSessionId createTextClassificationSessionId() {
-    // A hack to create TextClassificationSessionId because its constructor is @hide.
-    Parcel parcel = Parcel.obtain();
-    parcel.writeString(SESSION_ID);
-    parcel.writeStrongBinder(new Binder());
-    parcel.setDataPosition(0);
-    return TextClassificationSessionId.CREATOR.createFromParcel(parcel);
-  }
+        TextLinkifyEvent phoneEvent = loggedEvents.get(2);
+        assertThat(phoneEvent.getEntityType()).isEqualTo(TextClassifier.TYPE_PHONE);
+        assertThat(phoneEvent.getNumLinks()).isEqualTo(1);
+        assertThat(phoneEvent.getLinkedTextLength()).isEqualTo(phoneText.length());
+    }
+
+    private static TextClassificationSessionId createTextClassificationSessionId() {
+        // A hack to create TextClassificationSessionId because its constructor is @hide.
+        Parcel parcel = Parcel.obtain();
+        parcel.writeString(SESSION_ID);
+        parcel.writeStrongBinder(new Binder());
+        parcel.setDataPosition(0);
+        return TextClassificationSessionId.CREATOR.createFromParcel(parcel);
+    }
 }

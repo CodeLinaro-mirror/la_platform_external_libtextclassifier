@@ -22,10 +22,10 @@ import com.google.common.collect.ImmutableMap;
 /** Stores manifests to be downloaded on a given model type */
 @AutoValue
 public abstract class ManifestsToDownloadByType {
-  public static ManifestsToDownloadByType create(
-      ImmutableMap<String, String> localeTagToManifestUrl) {
-    return new AutoValue_ManifestsToDownloadByType(localeTagToManifestUrl);
-  }
+    public static ManifestsToDownloadByType create(
+            ImmutableMap<String, String> localeTagToManifestUrl) {
+        return new AutoValue_ManifestsToDownloadByType(localeTagToManifestUrl);
+    }
 
-  public abstract ImmutableMap<String, String> localeTagToManifestUrl();
+    public abstract ImmutableMap<String, String> localeTagToManifestUrl();
 }

@@ -24,6 +24,7 @@ package {
 cc_library_headers {
     name: "libtextclassifier_hash_headers",
     vendor_available: true,
+    product_available: true,
     host_supported: true,
     export_include_dirs: ["."],
     apex_available: [
@@ -39,6 +40,7 @@ cc_library_headers {
 cc_defaults {
     name: "libtextclassifier_hash_defaults",
     vendor_available: true,
+    product_available: true,
     host_supported: true,
     srcs: [
         "utils/hash/farmhash.cc",
@@ -54,7 +56,6 @@ cc_defaults {
 cc_library_shared {
     name: "libtextclassifier_hash",
     defaults: ["libtextclassifier_hash_defaults"],
-    vendor_available: true,
     double_loadable: true,
 }
 

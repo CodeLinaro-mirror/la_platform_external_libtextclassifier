@@ -35,18 +35,22 @@ import java.util.Map;
 /**
  * Handles messages that conform to the SMS Retriever API format.
  * <p>
- * This class checks if the input {@code text} contains a known 11-character app hash, if so, adds a
- * {@link TextLinks.Link} of type {@link android.view.textclassifier.TextClassifier#TYPE_SMS_RETRIEVER_OTP}.
+ * This class checks if the input {@code text} contains a known 11-character app hash, if so, adds
+ * a {@link TextLinks.Link} of type
+ * {@link android.view.textclassifier.TextClassifier#TYPE_SMS_RETRIEVER_OTP}.
  */
 @RequiresApi(Build.VERSION_CODES.BAKLAVA)
 public class TextClassifierSmsRetrieverHandler {
     private static final int HASH_LENGTH = 11;
 
+    @VisibleForTesting protected static boolean bypassPackageVisibilityForTesting = false;
+
     /**
      * Analyzes the given text for an SMS Retriever app hash and, if found, adds a
      * corresponding {@link TextLinks.Link} to the builder.
      * <p>
-     * This method first invokes the app hashes load, then searches the {@code text} for a known
+     * This method first invokes the app hashes load, then searches the text from {@code request}
+     * for a known
      * 11-character app hash.
      * <p>
      * If a valid hash is found, a link spanning the entire message is added to the
@@ -54,21 +58,24 @@ public class TextClassifierSmsRetrieverHandler {
      * The extras bundle of the link will contain the package name of the app to which hash has
      * been matched, with the key {@link ExtrasUtils#EXTRA_APP_HASH_PACKAGE_NAME}.
      *
-     * @param text    The full content of the SMS message to be analyzed.
+     * @param request The {@link TextLinks.Request} request object containing the text to be
+     *                analyzed.
      * @param builder The {@link TextLinks.Builder} to which a new link will be added if the
      *                message is identified.
      * @param context The {@link Context} used to access system services like
      *                {@code PackageManager} for loading app hashes if they are not already cached.
      */
-    public static void addLink(@NonNull String text, @NonNull TextLinks.Builder builder,
+    public static void addLink(
+            @NonNull TextLinks.Request request,
+            @NonNull TextLinks.Builder builder,
             @NonNull Context context) {
         AppHashHelper.ensureLoaded(context);
-        String packageName = findSmsRetrieverPackageName(text);
+        String packageName = findSmsRetrieverPackageName(context, request);
         if (packageName == null) {
             return;
         }
-        final Map<String, Float> entityScores = Collections.singletonMap(
-                TextClassifierUtils.TYPE_SMS_RETRIEVER_OTP, 1f);
+        final Map<String, Float> entityScores =
+                Collections.singletonMap(TextClassifierUtils.TYPE_SMS_RETRIEVER_OTP, 1f);
         Bundle extras = new Bundle();
         ExtrasUtils.putAppHashMatchedPackageNameExtra(extras, packageName);
         builder.addLink(0, 0, entityScores, extras);
@@ -76,17 +83,30 @@ public class TextClassifierSmsRetrieverHandler {
 
     @VisibleForTesting
     @Nullable
-    public static String findSmsRetrieverPackageName(@NonNull String text) {
+    protected static String findSmsRetrieverPackageName(
+            @NonNull Context context, @NonNull TextLinks.Request request) {
+        String text = request.getText().toString();
         if (text.length() < HASH_LENGTH) {
             return null;
         }
         for (int i = text.length() - HASH_LENGTH; i >= 0; i--) {
             String sub = text.substring(i, i + HASH_LENGTH);
             String packageName = AppHashHelper.getPackageNameForHash(sub);
-            if (packageName != null) {
+            if (packageName != null
+                    && hasPackageVisibility(
+                            context, request.getCallingPackageName(), packageName)) {
                 return packageName;
             }
         }
         return null;
+    }
+
+    private static boolean hasPackageVisibility(
+            Context context, String callingPackageName, String targetPackageName) {
+        if (bypassPackageVisibilityForTesting) {
+            return true;
+        }
+        return TextClassifierUtils.hasPackageVisibility(
+                context, callingPackageName, targetPackageName);
     }
 }

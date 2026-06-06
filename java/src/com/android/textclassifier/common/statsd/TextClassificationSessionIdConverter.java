@@ -17,6 +17,7 @@
 package com.android.textclassifier.common.statsd;
 
 import com.android.textclassifier.common.logging.TextClassificationSessionId;
+
 import javax.annotation.Nullable;
 
 /**
@@ -25,14 +26,14 @@ import javax.annotation.Nullable;
  */
 public final class TextClassificationSessionIdConverter {
 
-  private TextClassificationSessionIdConverter() {}
+    private TextClassificationSessionIdConverter() {}
 
-  @Nullable
-  public static TextClassificationSessionId fromPlatform(
-      @Nullable android.view.textclassifier.TextClassificationSessionId sessionId) {
-    if (sessionId == null) {
-      return null;
+    @Nullable
+    public static TextClassificationSessionId fromPlatform(
+            @Nullable android.view.textclassifier.TextClassificationSessionId sessionId) {
+        if (sessionId == null) {
+            return null;
+        }
+        return TextClassificationSessionId.unflattenFromString(sessionId.getValue());
     }
-    return TextClassificationSessionId.unflattenFromString(sessionId.getValue());
-  }
 }

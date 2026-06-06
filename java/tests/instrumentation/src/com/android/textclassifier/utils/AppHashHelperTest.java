@@ -50,8 +50,8 @@ import org.mockito.junit.MockitoJUnitRunner;
 
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.FileNotFoundException;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -67,14 +67,10 @@ public class AppHashHelperTest {
     private static final String SIGNATURE_STRING = "mysignature";
     private static final String EXPECTED_HASH = "TH60ej87DlP";
 
-    @Mock
-    private Signature mMockSignature;
-    @Mock
-    private Signature mMockSignature2;
-    @Mock
-    private Context mMockContext;
-    @Mock
-    private PackageManager mMockPackageManager;
+    @Mock private Signature mMockSignature;
+    @Mock private Signature mMockSignature2;
+    @Mock private Context mMockContext;
+    @Mock private PackageManager mMockPackageManager;
 
     private File mTempFile;
 
@@ -106,24 +102,36 @@ public class AppHashHelperTest {
 
     @Test
     public void getAppHash_singleSigner_success() {
-        SigningInfo signingInfo = new SigningInfo(SigningInfo.VERSION_JAR,
-                Collections.singletonList(mMockSignature), null, null);
+        SigningInfo signingInfo =
+                new SigningInfo(
+                        SigningInfo.VERSION_JAR,
+                        Collections.singletonList(mMockSignature),
+                        null,
+                        null);
 
         String actualHash = AppHashHelper.getAppHash(signingInfo, PACKAGE_NAME);
 
-        assertEquals("The generated hash should match the expected value for a single signer.",
-                EXPECTED_HASH, actualHash);
+        assertEquals(
+                "The generated hash should match the expected value for a single signer.",
+                EXPECTED_HASH,
+                actualHash);
     }
 
     @Test
     public void getAppHash_multipleSigners_success() {
-        SigningInfo signingInfo = new SigningInfo(SigningInfo.VERSION_JAR,
-                Arrays.asList(mMockSignature, mMockSignature2), null, null);
+        SigningInfo signingInfo =
+                new SigningInfo(
+                        SigningInfo.VERSION_JAR,
+                        Arrays.asList(mMockSignature, mMockSignature2),
+                        null,
+                        null);
 
         String actualHash = AppHashHelper.getAppHash(signingInfo, PACKAGE_NAME);
 
-        assertEquals("The generated hash should match the expected value for multiple signers.",
-                EXPECTED_HASH, actualHash);
+        assertEquals(
+                "The generated hash should match the expected value for multiple signers.",
+                EXPECTED_HASH,
+                actualHash);
     }
 
     @Test
@@ -144,8 +152,8 @@ public class AppHashHelperTest {
 
     @Test
     public void getAppHash_emptySignatures_returnsNull() {
-        SigningInfo signingInfo = new SigningInfo(SigningInfo.VERSION_JAR,
-                Collections.emptyList(), null, null);
+        SigningInfo signingInfo =
+                new SigningInfo(SigningInfo.VERSION_JAR, Collections.emptyList(), null, null);
 
         String actualHash = AppHashHelper.getAppHash(signingInfo, PACKAGE_NAME);
 
@@ -156,36 +164,47 @@ public class AppHashHelperTest {
     public void load_populatesCacheAndSkipsInvalidPackagesFromPackageManager() throws IOException {
         String testPackageName = "com.example.app";
         PackageInfo validPackage = createMockPackageInfo(testPackageName, true);
-        validPackage.signingInfo = new SigningInfo(SigningInfo.VERSION_JAR,
-                Collections.singletonList(mMockSignature), null, null);
+        validPackage.signingInfo =
+                new SigningInfo(
+                        SigningInfo.VERSION_JAR,
+                        Collections.singletonList(mMockSignature),
+                        null,
+                        null);
 
         PackageInfo packageWithoutCode = createMockPackageInfo("com.nocode.app", false);
 
         PackageInfo packageWithNullHash = createMockPackageInfo("com.nullhash.app", true);
-        packageWithNullHash.signingInfo = new SigningInfo(SigningInfo.VERSION_JAR,
-                Collections.emptyList(), null, null);
+        packageWithNullHash.signingInfo =
+                new SigningInfo(SigningInfo.VERSION_JAR, Collections.emptyList(), null, null);
 
-        when(mMockPackageManager.getInstalledPackages(PackageManager.GET_SIGNING_CERTIFICATES))
+        when(mMockPackageManager.getInstalledPackages(
+                        PackageManager.GET_SIGNING_CERTIFICATES | PackageManager.MATCH_ANY_USER))
                 .thenReturn(Arrays.asList(validPackage, packageWithoutCode, packageWithNullHash));
 
         AppHashHelper.ensureLoaded(mMockContext);
 
-        SystemUtil.eventually(() -> assertEquals("Load is expected to be completed", true,
-                AppHashHelper.isLoadedFromPackageManager()));
+        SystemUtil.eventually(
+                () ->
+                        assertEquals(
+                                "Load is expected to be completed",
+                                true,
+                                AppHashHelper.isLoadedFromPackageManager()));
 
-        assertEquals("Only one hash should be in the set.", 1,
-                AppHashHelper.sAppHashCache.size());
-        assertTrue("The hash for the valid package should be added.",
+        assertEquals("Only one hash should be in the set.", 1, AppHashHelper.sAppHashCache.size());
+        assertTrue(
+                "The hash for the valid package should be added.",
                 AppHashHelper.sAppHashCache.containsKey(EXPECTED_HASH));
         assertEquals(testPackageName, AppHashHelper.sAppHashCache.get(EXPECTED_HASH));
 
         List<String> lines = Files.readAllLines(mTempFile.toPath(), StandardCharsets.UTF_8);
         String expectedLine = EXPECTED_HASH + AppHashHelper.HASH_DELIMITER + testPackageName;
         assertEquals("The file should contain exactly one hash.", 1, lines.size());
-        assertEquals("The hash in the file should match the expected value.", expectedLine,
+        assertEquals(
+                "The hash in the file should match the expected value.",
+                expectedLine,
                 lines.get(0));
-        verify(mMockContext).openFileOutput(eq(AppHashHelper.APP_HASHES_FILENAME),
-                eq(Context.MODE_PRIVATE));
+        verify(mMockContext)
+                .openFileOutput(eq(AppHashHelper.APP_HASHES_FILENAME), eq(Context.MODE_PRIVATE));
     }
 
     @Test
@@ -197,7 +216,8 @@ public class AppHashHelperTest {
         AppHashHelper.ensureLoaded(mMockContext); // Second call, should be skipped
 
         verify(mMockPackageManager, times(1))
-                .getInstalledPackages(PackageManager.GET_SIGNING_CERTIFICATES);
+                .getInstalledPackages(
+                        PackageManager.GET_SIGNING_CERTIFICATES | PackageManager.MATCH_ANY_USER);
     }
 
     @Test
@@ -206,12 +226,19 @@ public class AppHashHelperTest {
         String hash2 = "hash2";
         String package1 = "com.test.app1";
         String package2 = "com.test.app2";
-        String storedHashes = hash1 + AppHashHelper.HASH_DELIMITER + package1 + "\n" + hash2
-                + AppHashHelper.HASH_DELIMITER + package2 + "\n";
+        String storedHashes =
+                hash1
+                        + AppHashHelper.HASH_DELIMITER
+                        + package1
+                        + "\n"
+                        + hash2
+                        + AppHashHelper.HASH_DELIMITER
+                        + package2
+                        + "\n";
 
         Files.write(mTempFile.toPath(), storedHashes.getBytes(StandardCharsets.UTF_8));
-        when(mMockContext.openFileInput(eq(AppHashHelper.APP_HASHES_FILENAME))).thenReturn(
-                new FileInputStream(mTempFile));
+        when(mMockContext.openFileInput(eq(AppHashHelper.APP_HASHES_FILENAME)))
+                .thenReturn(new FileInputStream(mTempFile));
 
         // Prevent PackageManager from returning packages to ensure we're testing the disk cache.
         // The PackageManager's results would otherwise overwrite the on-disk data.
@@ -220,17 +247,23 @@ public class AppHashHelperTest {
 
         AppHashHelper.ensureLoaded(mMockContext);
 
-        SystemUtil.eventually(() ->
-                assertEquals("Should contain 2 hashes loaded from disk", 2,
-                        AppHashHelper.sAppHashCache.size())
-        );
-        assertTrue("Cache should contain hash1 from disk",
+        SystemUtil.eventually(
+                () ->
+                        assertEquals(
+                                "Should contain 2 hashes loaded from disk",
+                                2,
+                                AppHashHelper.sAppHashCache.size()));
+        assertTrue(
+                "Cache should contain hash1 from disk",
                 AppHashHelper.sAppHashCache.containsKey(hash1));
-        assertTrue("Cache should contain hash2 from disk",
+        assertTrue(
+                "Cache should contain hash2 from disk",
                 AppHashHelper.sAppHashCache.containsKey(hash2));
         assertEquals(package1, AppHashHelper.sAppHashCache.get(hash1));
         assertEquals(package2, AppHashHelper.sAppHashCache.get(hash2));
-        verify(mMockPackageManager).getInstalledPackages(PackageManager.GET_SIGNING_CERTIFICATES);
+        verify(mMockPackageManager)
+                .getInstalledPackages(
+                        PackageManager.GET_SIGNING_CERTIFICATES | PackageManager.MATCH_ANY_USER);
     }
 
     private PackageInfo createMockPackageInfo(String packageName, boolean hasCode) {

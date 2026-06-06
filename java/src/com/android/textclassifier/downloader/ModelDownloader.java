@@ -17,31 +17,32 @@
 package com.android.textclassifier.downloader;
 
 import com.google.common.util.concurrent.ListenableFuture;
+
 import java.io.File;
 
 /** Interface for downloading files from certain URI. */
 interface ModelDownloader {
 
-  /**
-   * Downloads a manifest file from given url, parse it and return the proto.
-   *
-   * <p>The downloaded file should be deleted no matter the download succeeds or not.
-   *
-   * @param manifestUrl url to download manifest file from
-   * @return listenable future of ModelManifest proto
-   */
-  ListenableFuture<ModelManifest> downloadManifest(String manifestUrl);
+    /**
+     * Downloads a manifest file from given url, parse it and return the proto.
+     *
+     * <p>The downloaded file should be deleted no matter the download succeeds or not.
+     *
+     * @param manifestUrl url to download manifest file from
+     * @return listenable future of ModelManifest proto
+     */
+    ListenableFuture<ModelManifest> downloadManifest(String manifestUrl);
 
-  /**
-   * Downloads a model file and validate it based on given model info.
-   *
-   * <p>The file should be in the target folder. Returns the File if succeed. If the download or
-   * validation fails, the unfinished model file should be cleaned up. Failures should be wrapped
-   * inside a {@link ModelDownloadException} and throw.
-   *
-   * @param targetDir the target directory for the downloaded model
-   * @param modelInfo the model information in manifest used for downloading and validation
-   * @return the downloaded model file
-   */
-  ListenableFuture<File> downloadModel(File targetDir, ModelManifest.Model modelInfo);
+    /**
+     * Downloads a model file and validate it based on given model info.
+     *
+     * <p>The file should be in the target folder. Returns the File if succeed. If the download or
+     * validation fails, the unfinished model file should be cleaned up. Failures should be wrapped
+     * inside a {@link ModelDownloadException} and throw.
+     *
+     * @param targetDir the target directory for the downloaded model
+     * @param modelInfo the model information in manifest used for downloading and validation
+     * @return the downloaded model file
+     */
+    ListenableFuture<File> downloadModel(File targetDir, ModelManifest.Model modelInfo);
 }

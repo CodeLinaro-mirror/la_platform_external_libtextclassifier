@@ -19,74 +19,77 @@ package com.android.textclassifier.common.base;
 import static com.google.common.truth.Truth.assertThat;
 
 import android.os.LocaleList;
+
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SdkSuppress;
 import androidx.test.filters.SmallTest;
-import java.util.Locale;
+
 import org.junit.Test;
 import org.junit.runner.RunWith;
+
+import java.util.Locale;
 
 @SmallTest
 @RunWith(AndroidJUnit4.class)
 public class LocaleCompatTest {
-  @SdkSuppress(minSdkVersion = 24)
-  @Test
-  public void toLanguageTag_minApi24() {
-    Locale locale = Locale.TRADITIONAL_CHINESE;
+    @SdkSuppress(minSdkVersion = 24)
+    @Test
+    public void toLanguageTag_minApi24() {
+        Locale locale = Locale.TRADITIONAL_CHINESE;
 
-    String languageTags = LocaleCompat.toLanguageTag(locale);
+        String languageTags = LocaleCompat.toLanguageTag(locale);
 
-    assertThat(languageTags).isEqualTo("zh-TW");
-  }
+        assertThat(languageTags).isEqualTo("zh-TW");
+    }
 
-  @SdkSuppress(maxSdkVersion = 23)
-  @Test
-  public void toLanguageTag_base() {
-    Locale locale = Locale.TRADITIONAL_CHINESE;
+    @SdkSuppress(maxSdkVersion = 23)
+    @Test
+    public void toLanguageTag_base() {
+        Locale locale = Locale.TRADITIONAL_CHINESE;
 
-    String languageTags = LocaleCompat.toLanguageTag(locale);
+        String languageTags = LocaleCompat.toLanguageTag(locale);
 
-    assertThat(languageTags).isEqualTo("zh");
-  }
+        assertThat(languageTags).isEqualTo("zh");
+    }
 
-  @SdkSuppress(minSdkVersion = 24)
-  @Test
-  public void getResourceLanguageTags_minApi24() {
-    ApplicationProvider.getApplicationContext()
-        .getResources()
-        .getConfiguration()
-        .setLocales(LocaleList.forLanguageTags("zh-TW"));
+    @SdkSuppress(minSdkVersion = 24)
+    @Test
+    public void getResourceLanguageTags_minApi24() {
+        ApplicationProvider.getApplicationContext()
+                .getResources()
+                .getConfiguration()
+                .setLocales(LocaleList.forLanguageTags("zh-TW"));
 
-    String resourceLanguageTags =
-        LocaleCompat.getResourceLanguageTags(ApplicationProvider.getApplicationContext());
+        String resourceLanguageTags =
+                LocaleCompat.getResourceLanguageTags(ApplicationProvider.getApplicationContext());
 
-    assertThat(resourceLanguageTags).isEqualTo("zh-TW");
-  }
+        assertThat(resourceLanguageTags).isEqualTo("zh-TW");
+    }
 
-  @SdkSuppress(minSdkVersion = 21, maxSdkVersion = 23)
-  @Test
-  public void getResourceLanguageTags_minApi21() {
-    ApplicationProvider.getApplicationContext()
-        .getResources()
-        .getConfiguration()
-        .setLocale(Locale.TAIWAN);
+    @SdkSuppress(minSdkVersion = 21, maxSdkVersion = 23)
+    @Test
+    public void getResourceLanguageTags_minApi21() {
+        ApplicationProvider.getApplicationContext()
+                .getResources()
+                .getConfiguration()
+                .setLocale(Locale.TAIWAN);
 
-    String resourceLanguageTags =
-        LocaleCompat.getResourceLanguageTags(ApplicationProvider.getApplicationContext());
+        String resourceLanguageTags =
+                LocaleCompat.getResourceLanguageTags(ApplicationProvider.getApplicationContext());
 
-    assertThat(resourceLanguageTags).isEqualTo("zh-TW");
-  }
+        assertThat(resourceLanguageTags).isEqualTo("zh-TW");
+    }
 
-  @SdkSuppress(maxSdkVersion = 20)
-  @Test
-  public void getResourceLanguageTags_base() {
-    ApplicationProvider.getApplicationContext().getResources().getConfiguration().locale =
-        Locale.TAIWAN;
+    @SdkSuppress(maxSdkVersion = 20)
+    @Test
+    public void getResourceLanguageTags_base() {
+        ApplicationProvider.getApplicationContext().getResources().getConfiguration().locale =
+                Locale.TAIWAN;
 
-    String resourceLanguageTags =
-        LocaleCompat.getResourceLanguageTags(ApplicationProvider.getApplicationContext());
+        String resourceLanguageTags =
+                LocaleCompat.getResourceLanguageTags(ApplicationProvider.getApplicationContext());
 
-    assertThat(resourceLanguageTags).isEqualTo("zh");
-  }
+        assertThat(resourceLanguageTags).isEqualTo("zh");
+    }
 }

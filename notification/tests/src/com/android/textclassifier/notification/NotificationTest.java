@@ -21,12 +21,15 @@ import static com.google.common.truth.Truth.assertThat;
 import android.app.Notification;
 import android.app.Person;
 import android.content.Context;
+
 import androidx.test.core.app.ApplicationProvider;
-import java.util.List;
+
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
+
+import java.util.List;
 
 /**
  * Tests the {@link Notification} API. This is to fulfill the API coverage requirement for mainline.
@@ -37,45 +40,46 @@ import org.junit.runners.JUnit4;
 @RunWith(JUnit4.class)
 public final class NotificationTest {
 
-  private Context context;
+    private Context context;
 
-  @Before
-  public void setup() {
-    context = ApplicationProvider.getApplicationContext();
-  }
+    @Before
+    public void setup() {
+        context = ApplicationProvider.getApplicationContext();
+    }
 
-  @Test
-  public void getMessagesFromBundleArray() {
-    Person sender = new Person.Builder().setName("Sender").build();
-    Notification.MessagingStyle.Message firstExpectedMessage =
-        new Notification.MessagingStyle.Message("hello", /* timestamp= */ 123, sender);
-    Notification.MessagingStyle.Message secondExpectedMessage =
-        new Notification.MessagingStyle.Message("hello2", /* timestamp= */ 456, sender);
+    @Test
+    public void getMessagesFromBundleArray() {
+        Person sender = new Person.Builder().setName("Sender").build();
+        Notification.MessagingStyle.Message firstExpectedMessage =
+                new Notification.MessagingStyle.Message("hello", /* timestamp= */ 123, sender);
+        Notification.MessagingStyle.Message secondExpectedMessage =
+                new Notification.MessagingStyle.Message("hello2", /* timestamp= */ 456, sender);
 
-    Notification.MessagingStyle messagingStyle =
-        new Notification.MessagingStyle("self name")
-            .addMessage(firstExpectedMessage)
-            .addMessage(secondExpectedMessage);
-    Notification notification =
-        new Notification.Builder(context, "test id")
-            .setSmallIcon(1)
-            .setContentTitle("test title")
-            .setStyle(messagingStyle)
-            .build();
+        Notification.MessagingStyle messagingStyle =
+                new Notification.MessagingStyle("self name")
+                        .addMessage(firstExpectedMessage)
+                        .addMessage(secondExpectedMessage);
+        Notification notification =
+                new Notification.Builder(context, "test id")
+                        .setSmallIcon(1)
+                        .setContentTitle("test title")
+                        .setStyle(messagingStyle)
+                        .build();
 
-    List<Notification.MessagingStyle.Message> actualMessages =
-        Notification.MessagingStyle.Message.getMessagesFromBundleArray(
-            notification.extras.getParcelableArray(Notification.EXTRA_MESSAGES));
+        List<Notification.MessagingStyle.Message> actualMessages =
+                Notification.MessagingStyle.Message.getMessagesFromBundleArray(
+                        notification.extras.getParcelableArray(Notification.EXTRA_MESSAGES));
 
-    assertThat(actualMessages).hasSize(2);
-    assertMessageEquals(firstExpectedMessage, actualMessages.get(0));
-    assertMessageEquals(secondExpectedMessage, actualMessages.get(1));
-  }
+        assertThat(actualMessages).hasSize(2);
+        assertMessageEquals(firstExpectedMessage, actualMessages.get(0));
+        assertMessageEquals(secondExpectedMessage, actualMessages.get(1));
+    }
 
-  private static void assertMessageEquals(
-      Notification.MessagingStyle.Message expected, Notification.MessagingStyle.Message actual) {
-    assertThat(actual.getText().toString()).isEqualTo(expected.getText().toString());
-    assertThat(actual.getTimestamp()).isEqualTo(expected.getTimestamp());
-    assertThat(actual.getSenderPerson()).isEqualTo(expected.getSenderPerson());
-  }
+    private static void assertMessageEquals(
+            Notification.MessagingStyle.Message expected,
+            Notification.MessagingStyle.Message actual) {
+        assertThat(actual.getText().toString()).isEqualTo(expected.getText().toString());
+        assertThat(actual.getTimestamp()).isEqualTo(expected.getTimestamp());
+        assertThat(actual.getSenderPerson()).isEqualTo(expected.getSenderPerson());
+    }
 }

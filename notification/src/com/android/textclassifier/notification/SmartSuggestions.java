@@ -18,26 +18,28 @@ package com.android.textclassifier.notification;
 
 import android.app.Notification;
 import android.app.Notification.Action;
+
 import com.google.common.collect.ImmutableList;
+
 import java.util.List;
 
 /** Suggestions on a given conversation. */
 public final class SmartSuggestions {
-  private final ImmutableList<CharSequence> replies;
-  private final ImmutableList<Notification.Action> actions;
+    private final ImmutableList<CharSequence> replies;
+    private final ImmutableList<Notification.Action> actions;
 
-  public SmartSuggestions(List<CharSequence> replies, List<Notification.Action> actions) {
-    this.replies = ImmutableList.copyOf(replies);
-    this.actions = ImmutableList.copyOf(actions);
-  }
+    public SmartSuggestions(List<CharSequence> replies, List<Notification.Action> actions) {
+        this.replies = ImmutableList.copyOf(replies);
+        this.actions = ImmutableList.copyOf(actions);
+    }
 
-  /** Gets a list of suggested replies. */
-  public ImmutableList<CharSequence> getReplies() {
-    return replies;
-  }
+    /** Gets a list of suggested replies. */
+    public ImmutableList<CharSequence> getReplies() {
+        return replies;
+    }
 
-  /** Gets a list of suggested actions. */
-  public ImmutableList<Action> getActions() {
-    return actions;
-  }
+    /** Gets a list of suggested actions. */
+    public ImmutableList<Action> getActions() {
+        return actions;
+    }
 }

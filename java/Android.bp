@@ -70,12 +70,12 @@ android_library {
         "error_prone_annotations",
         "androidx.work_work-runtime",
         "android_downloader_lib",
-        "textclassifier-statsd",
         "textclassifier-java-proto-lite",
         "androidx.concurrent_concurrent-futures",
         "auto_value_annotations",
         "androidx.room_room-runtime",
         "android.permission.flags-aconfig-java-export",
+        "android.view.flags-aconfig-java-export",
         "telephony_flags_core_java_exported_lib",
     ],
     sdk_version: "system_current",
@@ -88,7 +88,9 @@ android_library {
         "com.android.extservices",
     ],
     jarjar_rules: "jarjar-rules.txt",
-
+    lint: {
+        baseline_filename: "lint-baseline.xml",
+    },
 }
 
 java_library {
