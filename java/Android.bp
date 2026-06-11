@@ -93,24 +93,16 @@ android_library {
     },
 }
 
-java_library {
+java_stats_log_library {
     name: "textclassifier-statsd",
+    module_name: "textclassifier",
+    package_name: "com.android.textclassifier.common.statsd",
+    class_name: "TextClassifierStatsLog",
     sdk_version: "system_current",
     min_sdk_version: "30",
-    srcs: [
-        ":statslog-textclassifier-java-gen",
-    ],
     apex_available: [
         "//apex_available:platform",
         "com.android.extservices",
+        "test_com.android.extservices",
     ],
-}
-
-genrule {
-    name: "statslog-textclassifier-java-gen",
-    tools: ["stats-log-api-gen"],
-    cmd: "$(location stats-log-api-gen) --java $(out) --module textclassifier" +
-        " --javaPackage com.android.textclassifier.common.statsd" +
-        " --javaClass TextClassifierStatsLog --minApiLevel 30",
-    out: ["com/android/textclassifier/common/statsd/TextClassifierStatsLog.java"],
 }
