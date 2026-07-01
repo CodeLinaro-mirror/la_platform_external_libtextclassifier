@@ -350,10 +350,7 @@ public class TextClassifierImplTest {
 
     @Test
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
-    @RequiresFlagsEnabled({
-        android.permission.flags.Flags.FLAG_TEXT_CLASSIFIER_CHOICE_API_ENABLED,
-        android.permission.flags.Flags.FLAG_ENABLE_OTP_IN_TEXT_CLASSIFIERS
-    })
+    @RequiresFlagsEnabled(android.permission.flags.Flags.FLAG_TEXT_CLASSIFIER_CHOICE_API_ENABLED)
     public void testGenerateLinks_otp() throws IOException {
         String text = "Your OTP code is 123456";
         List<String> included = new ArrayList<>(List.of(TextClassifier.TYPE_OTP));
@@ -371,10 +368,7 @@ public class TextClassifierImplTest {
 
     @Test
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
-    @RequiresFlagsEnabled({
-        android.permission.flags.Flags.FLAG_TEXT_CLASSIFIER_CHOICE_API_ENABLED,
-        android.permission.flags.Flags.FLAG_ENABLE_OTP_IN_TEXT_CLASSIFIERS
-    })
+    @RequiresFlagsEnabled(android.permission.flags.Flags.FLAG_TEXT_CLASSIFIER_CHOICE_API_ENABLED)
     public void testGenerateLinks_otpTypeNotInRequest() throws IOException {
         String text = "Your OTP code is 123456";
         TextLinks.Request request = new TextLinks.Request.Builder(text).build();

@@ -70,8 +70,7 @@ public class TextClassifierUtils {
 
     public static boolean isOtpClassificationEnabled() {
         return isAtLeastB()
-                && Flags.textClassifierChoiceApiEnabled()
-                && Flags.enableOtpInTextClassifiers();
+                && Flags.textClassifierChoiceApiEnabled();
     }
 
     public static boolean isAtLeast25Q4() {

@@ -30,9 +30,7 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 @SdkSuppress(minSdkVersion = BAKLAVA)
-@RequiresFlagsEnabled(
-    Flags.FLAG_TEXT_CLASSIFIER_CHOICE_API_ENABLED, Flags.FLAG_ENABLE_OTP_IN_TEXT_CLASSIFIERS
-)
+@RequiresFlagsEnabled(Flags.FLAG_TEXT_CLASSIFIER_CHOICE_API_ENABLED)
 class TextClassifierOtpHandlerTest {
     private val englishLanguageTag = listOf(ULocale.ENGLISH.toLanguageTag())
 
