@@ -144,7 +144,7 @@ final class EnglishOtpPattern {
                 "verification[-\\s]?(code|pin|number)",
                 "one[-\\s]?time[-\\s]?(password|passkey|passcode|key|token|pin|code|mpin|verification)",
                 "access[-\\s]?code",
-                "validatation[-\\s]?code",
+                "validation[-\\s]?code",
                 "(reset|confirmation|secure|security)[-\\s]?(code|pin|passcode)",
                 "(?:activation|authorization|identification|setup)\\scode",
                 // Match 'code' word that is not followed by alphanumerics, because they tend to be
